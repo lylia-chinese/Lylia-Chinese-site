@@ -38,16 +38,91 @@ const COMBO = {
 };
 
 const DEMO_MATERIALS = [
-  { level: "HSK 1", tag: "Slide mẫu", title: "Bảng Pinyin & 4 thanh điệu cơ bản", desc: "Bản xem thử miễn phí giúp người mới nắm cách ghép âm nhanh." },
-  { level: "HSK 2", tag: "Ngữ pháp", title: "10 cấu trúc giao tiếp đời sống hay dùng", desc: "Tóm tắt ngắn gọn kèm ví dụ phiên âm và nghĩa tiếng Việt." },
-  { level: "HSK 3", tag: "Phiếu viết", title: "Mẫu tập viết chữ Hán theo bộ thủ", desc: "File demo hướng dẫn thứ tự nét cho nhóm từ vựng trọng tâm." },
-  { level: "HSK 4", tag: "Đề luyện tập", title: "Trích đoạn đọc hiểu HSK 4 có giải thích", desc: "Giúp học viên làm quen nhịp độ đề và cách phân tích từ khóa." },
+  {
+    id: "m1",
+    level: "HSK 1",
+    tag: "Slide mẫu",
+    title: "Bảng Pinyin & 4 thanh điệu cơ bản",
+    desc: "Bản xem thử miễn phí giúp người mới nắm cách ghép âm nhanh.",
+    content: [
+      "Thanh 1 (ˉ): cao, bằng, giữ đều giọng — vd: mā (妈 - mẹ).",
+      "Thanh 2 (ˊ): lên giọng như hỏi — vd: má (麻 - cây gai/tê).",
+      "Thanh 3 (ˇ): hạ thấp rồi hơi nâng — vd: mǎ (马 - ngựa).",
+      "Thanh 4 (ˋ): rơi mạnh, dứt khoát — vd: mà (骂 - mắng).",
+      "Mẹo luyện: đọc liền 4 âm mā - má - mǎ - mà trên 1 hơi để giữ đúng biên độ.",
+    ],
+  },
+  {
+    id: "m2",
+    level: "HSK 2",
+    tag: "Ngữ pháp",
+    title: "10 cấu trúc giao tiếp đời sống hay dùng",
+    desc: "Tóm tắt ngắn gọn kèm ví dụ phiên âm và nghĩa tiếng Việt.",
+    content: [
+      "因为……所以…… (yīnwèi... suǒyǐ...): Vì... nên... — 因为下雨了，所以我晚到了。",
+      "已经 + V/Adj + 了 (yǐjīng... le): Đã... rồi — 我已经做完作业了。",
+      "会 + V (huì + V): Biết làm (qua học tập) — 她会说一点儿汉语。",
+      "比 + Adj (bǐ + Adj): So với... — 今天比昨天冷。",
+    ],
+  },
+  {
+    id: "m3",
+    level: "HSK 3",
+    tag: "Phiếu viết",
+    title: "Mẫu tập viết chữ Hán theo bộ thủ",
+    desc: "File demo hướng dẫn thứ tự nét cho nhóm từ vựng trọng tâm.",
+    content: [
+      "学 (xué - học): bộ Tử (子) ở dưới, nét ngang móc cuối cùng; tổng 8 nét.",
+      "习 (xí - ôn tập): chú ý góc gấp gọn, không kéo dài quá khung vuông.",
+      "语 (yǔ - ngôn ngữ): bộ Ngôn (讠) bên trái gọn, vế phải cân đối.",
+      "Quy tắc chung: trên trước dưới sau, trái trước phải sau, vào trước đóng sau.",
+    ],
+  },
+  {
+    id: "m4",
+    level: "HSK 4",
+    tag: "Đề luyện tập",
+    title: "Trích đoạn đọc hiểu HSK 4 có giải thích",
+    desc: "Giúp học viên làm quen nhịp độ đề và cách phân tích từ khóa.",
+    content: [
+      "原文: 很多人以为坚持运动需要很多时间，其实每天散步二十分钟也很有效。",
+      "Câu hỏi: Tác giả muốn nhấn mạnh điều gì?",
+      "Đáp án gợi ý: Duy trì thói quen nhẹ nhàng mỗi ngày quan trọng hơn tập quá sức một lần.",
+    ],
+  },
 ];
 
 const DEMO_PORTAL_ITEMS = [
-  { week: "Tuần 1", type: "Video bài giảng", title: "Buổi 1: Phát âm chuẩn & quy tắc biến điệu", status: "Đã mở" },
-  { week: "Tuần 2", type: "Bài tập & Chữa bài", title: "Phiếu luyện nghe đọc HSK 1–2 (có đáp án)", status: "Đã mở" },
-  { week: "Tuần 3", type: "Đề kiểm tra", title: "Mini Test đánh giá giữa giai đoạn", status: "Cập nhật theo lớp" },
+  {
+    id: "p1",
+    week: "Tuần 1",
+    type: "Video bài giảng",
+    title: "Buổi 1: Phát âm chuẩn & quy tắc biến điệu",
+    status: "Đã mở",
+    summary: "Ôn 21 phụ âm đầu, 36 vận mẫu và quy tắc biến điệu của 不 (bù) & 一 (yī).",
+    exercise: "Đọc to: 不好 (bù hǎo), 不要 (bú yào), 一个 (yí gè), 一天 (yì tiān).",
+    answer: "Đáp án/Ghi chú: 不 trước thanh 4 đổi thành bú; 一 trước thanh 4 đổi thành yì.",
+  },
+  {
+    id: "p2",
+    week: "Tuần 2",
+    type: "Bài tập & Chữa bài",
+    title: "Phiếu luyện nghe đọc HSK 1–2 (có đáp án)",
+    status: "Đã mở",
+    summary: "Luyện nghe bắt từ khóa thời gian – địa điểm và phân biệt câu hỏi có 吗 / 呢.",
+    exercise: "Điền từ: 你明天去图书馆____？(A. 吗  B. 呢  C. 吧)",
+    answer: "Đáp án: A. 吗 (câu hỏi chính xác có/không).",
+  },
+  {
+    id: "p3",
+    week: "Tuần 3",
+    type: "Đề kiểm tra",
+    title: "Mini Test đánh giá giữa giai đoạn",
+    status: "Cập nhật theo lớp",
+    summary: "15 câu trắc nghiệm từ vựng – ngữ pháp + 1 đoạn tự giới thiệu ngắn 80–120 chữ.",
+    exercise: "Gợi ý viết: nêu tên, mục tiêu học HSK và thói quen ôn tập hằng ngày.",
+    answer: "Tiêu chí chấm: đúng cấu trúc thời gian, đủ liên từ, ít lỗi chính tả Pinyin.",
+  },
 ];
 
 const ALL = [...COURSES, COMBO];
@@ -83,6 +158,9 @@ export default function App() {
   const [loginErr, setLoginErr] = useState("");
   const [unlockCode, setUnlockCode] = useState("");
   const [unlocked, setUnlocked] = useState(null);
+  const [openMatId, setOpenMatId] = useState("m1");
+  const [openPortalId, setOpenPortalId] = useState("p1");
+  const [showAnswers, setShowAnswers] = useState({});
 
   useEffect(() => {
     const onHash = () => { setNav(readHash()); setMenuOpen(false); };
@@ -103,7 +181,7 @@ export default function App() {
   const fee = mode === "one" ? active.oneFee : active.groupFee;
   const cleanPhone = String(ZALO_PHONE).replace(/\D/g, "");
   const zaloUrl = `https://zalo.me/${cleanPhone}?text=${encodeURIComponent(
-    `Xin chào LYLIA CHINESE (莉莉中文), tôi là ${name || "học viên"} (${phone || "SĐT"}), quan tâm ${active.label} (${modeLabel}, ${active.sessions} buổi, ${vnd(fee)}).`
+    `Xin chào LYLIA CHINESE (莉莉中文), tôi là ${name \vert{}\vert{} "học viên"} (${phone || "SĐT"}), quan tâm ${active.label} (${modeLabel}, ${active.sessions} buổi, ${vnd(fee)}).`
   )}`;
 
   async function onSubmit(e, kind) {
@@ -268,147 +346,3 @@ export default function App() {
           <section style={card}>
             <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{route === "tutor" ? "Giới thiệu gia sư" : "Phương pháp học tập"}</h1>
             <p style={{ color: P.soft, lineHeight: 1.7 }}>Lylia Chinese đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng, luyện phát âm trực tiếp và kiểm tra sau từng giai đoạn.</p>
-          </section>
-        )}
-
-        {route === "materials" && (
-          <>
-            <section style={card}>
-              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu chung HSK 1–4</h1>
-              <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>Giáo trình và slide tham khảo dành cho mọi người.</p>
-              <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ ...btnSub, padding: "8px 14px", fontSize: 13 }}>
-                Mở trực tiếp trên Google Drive
-              </a>
-              <iframe
-                src={`https://drive.google.com/embeddedfolderview?id=${PUBLIC_DRIVE_ID}#list`}
-                title="Tài liệu chung HSK 1-4"
-                style={driveFrame}
-              />
-            </section>
-
-            <section style={card}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-                <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Nội dung demo xem thử</h2>
-                <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, background: P.pastel, color: P.ink, fontWeight: 600 }}>Bản xem thử · Đã gắn dấu Lylia</span>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
-                {DEMO_MATERIALS.map((item) => (
-                  <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 16, padding: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
-                      <strong style={{ color: P.deep }}>{item.level}</strong>
-                      <span style={{ color: P.soft }}>{item.tag}</span>
-                    </div>
-                    <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{item.title}</div>
-                    <div style={{ fontSize: 13, color: P.soft, lineHeight: 1.5 }}>{item.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section style={card}>
-              <h2 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Mở khóa tài liệu theo mã lớp</h2>
-              <p style={{ color: P.soft, fontSize: 13, marginTop: 0 }}>
-                Nhập mã lớp (bản demo: <b>LYLIA-HSK1</b> .. <b>LYLIA-HSK4</b> hoặc <b>LYLIA-HSK13</b>). Tài liệu thật vẫn được bảo vệ bằng quyền email trên Google Drive.
-              </p>
-              <form onSubmit={(e) => { e.preventDefault(); setUnlocked(ALL.find((x) => x.code === unlockCode.trim().toUpperCase()) || "BAD"); }} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <input value={unlockCode} onChange={(e) => setUnlockCode(e.target.value)} placeholder="Mã: LYLIA-HSK1..HSK4 hoặc LYLIA-HSK13" style={{ ...inp, flex: 1, minWidth: 220 }} />
-                <button type="submit" style={btnMain}>Mở khóa</button>
-              </form>
-              {unlocked === "BAD" && <p style={{ color: "#A62626" }}>Mã không hợp lệ.</p>}
-              {unlocked && unlocked !== "BAD" && (
-                <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg, border: `1px solid ${P.border}` }}>
-                  <b>{unlocked.label}</b>: {unlocked.docs}
-                  <div style={{ fontSize: 12, color: P.soft, marginTop: 4 }}>
-                    Lưu ý: File tải xuống & video riêng được cấp quyền theo Gmail đã đăng ký để hạn chế chia sẻ ngoài lớp.
-                  </div>
-                </div>
-              )}
-            </section>
-          </>
-        )}
-
-        {(route === "trial" || route === "register-course") && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif' }}>{route === "trial" ? "Đăng ký học thử" : "Đăng ký khóa học"}</h1>
-            <p style={{ color: P.soft }}>{active.label} · {modeLabel} · {active.sessions} buổi · <b style={{ color: P.deep }}>{vnd(fee)}</b></p>
-            <form onSubmit={(e) => onSubmit(e, route === "trial" ? "trial" : "course")} style={{ display: "grid", gap: 12 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
-                <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select>
-                <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select>
-              </div>
-              <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
-              <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
-              <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
-              <input placeholder="Ghi chú lịch học" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
-                <a href={zaloUrl} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo ({ZALO_PHONE})</a>
-              </div>
-            </form>
-            {msg && <p style={{ color: P.deep, marginTop: 12 }}>{msg}</p>}
-          </section>
-        )}
-
-        {route === "login" && (
-          <section style={{ ...card, maxWidth: 520 }}>
-            <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              const hit = ALL.find((x) => x.code === loginCode.trim().toUpperCase());
-              if (!hit) return setLoginErr("Mã khóa không đúng.");
-              setLoginErr(""); setAuth({ name: loginName.trim() || "Học viên", course: hit }); go("portal");
-            }} style={{ display: "grid", gap: 12 }}>
-              <input placeholder="Họ và tên" value={loginName} onChange={(e) => setLoginName(e.target.value)} style={inp} />
-              <input required placeholder="Mã khóa (vd: LYLIA-HSK1)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
-              <button type="submit" style={btnMain}>Vào khu vực học tập</button>
-            </form>
-            {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
-          </section>
-        )}
-
-        {route === "portal" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Khu vực học tập riêng của học viên</h1>
-            {auth ? (
-              <div>
-                <div style={{ marginBottom: 14 }}>
-                  Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10, marginBottom: 16 }}>
-                  {DEMO_PORTAL_ITEMS.map((item) => (
-                    <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 14, padding: 12 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
-                        <strong style={{ color: P.deep }}>{item.week}</strong>
-                        <span style={{ color: P.soft }}>{item.status}</span>
-                      </div>
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{item.type}</div>
-                      <div style={{ fontSize: 12, color: P.soft, marginTop: 2 }}>{item.title}</div>
-                    </div>
-                  ))}
-                </div>
-
-                <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>
-                  Video giảng bài, đề kiểm tra và file ôn tập (cần đăng nhập đúng email được cấp quyền trên Google Drive).
-                </p>
-                <div style={{ fontSize: 12, color: P.deep, background: P.pastel, padding: "8px 12px", borderRadius: 10, marginBottom: 12 }}>
-                  Nội dung thuộc bản quyền Lylia Chinese · Vui lòng không chia sẻ link hoặc phát tán ra ngoài lớp.
-                </div>
-                <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ ...btnSub, padding: "8px 14px", fontSize: 13 }}>
-                  Mở trực tiếp trên Google Drive
-                </a>
-                <iframe
-                  src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID}#list`}
-                  title="Khu vực học viên Lylia Chinese"
-                  style={driveFrame}
-                />
-              </div>
-            ) : (
-              <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
-  );
-}
