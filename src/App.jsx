@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 
 const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || "";
 const ZALO_PHONE = import.meta.env.VITE_ZALO_PHONE || "0395194601";
-const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || "";
+const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || "/api";
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://sbuiezdkmvayorxyekij.supabase.co";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
 const PUBLIC_DRIVE_ID = "1drTxPwAK7W7prJA7upX5Q4VEP2eC-iyc";
 const PRIVATE_DRIVE_ID = "1Fh3ESfeYyTgVRaEki51w13db4R2Q22Q5";
@@ -117,11 +119,18 @@ export default function App() {
   const [shiftNote, setShiftNote] = useState("");
   const [shiftNotice, setShiftNotice] = useState("");
 
-  // Phiên admin thật phải lấy từ backend (không lưu mật khẩu trong frontend)
-  const [adminToken, setAdminToken] = useState("");
-  const [isVerifiedAdmin, setIsVerifiedAdmin] = useState(false);
+  // Phiên admin thật từ Supabase Auth
+  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("lylia_admin_token") || "");
+  const [adminEmailLogged, setAdminEmailLogged] = useState(() => sessionStorage.getItem("lylia_admin_email") || "");
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState("");
+  const [adminPasswordInput, setAdminPasswordInput] = useState("");
+  const [adminLoginErr, setAdminLoginErr] = useState("");
+  const [adminLoggingIn, setAdminLoggingIn] = useState(false);
   const [adminEditMode, setAdminEditMode] = useState(false);
   const [savingShiftId, setSavingShiftId] = useState("");
+
+  const isVerifiedAdmin = Boolean(adminToken);
 
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
@@ -146,24 +155,25 @@ export default function App() {
     };
   }, []);
 
-  // Tải lịch công khai từ backend (nếu có cấu hình)
+  // Tải lịch công khai từ /api/shifts (hỗ trợ cả { shifts: [...] } và [...])
   useEffect(() => {
-    if (!ADMIN_API_URL) return;
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${ADMIN_API_URL}/shifts`);
+        const res = await fetch(`${ADMIN_API_URL}/shifts`, { cache: "no-store" });
         if (!res.ok) return;
-        const rows = await res.json();
+        const payload = await res.json();
+        const rows = Array.isArray(payload) ? payload : payload?.shifts;
         if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
         setScheduleByDay((prev) => {
           const next = { ...prev };
           for (const row of rows) {
             const d = Number(row.day_of_week);
             if (!next[d]) continue;
+            const normStart = String(row.start_time || "").slice(0, 5);
             next[d] = next[d].map((s) =>
-              s.id === row.id || (s.name === row.shift_name && s.start === row.start_time)
-                ? { ...s, status: row.status === "available" ? "available" : "booked", hasDayOverride: true }
+              s.id === row.id || (s.name === row.shift_name && s.start === normStart)
+                ? { ...s, id: row.id || s.id, status: row.status === "available" ? "available" : "booked", hasDayOverride: true }
                 : s
             );
           }
@@ -206,12 +216,59 @@ export default function App() {
     setShiftNote("");
   }
 
-  // Đổi trạng thái qua 2 nút: CHỈ thực hiện khi backend xác thực admin
+  async function handleAdminLogin(e) {
+    e.preventDefault();
+    setAdminLoginErr("");
+    if (!SUPABASE_ANON_KEY) {
+      setAdminLoginErr("Thiếu VITE_SUPABASE_ANON_KEY trên Vercel.");
+      return;
+    }
+    setAdminLoggingIn(true);
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({
+          email: adminEmailInput.trim(),
+          password: adminPasswordInput,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.access_token) {
+        setAdminLoginErr(data?.error_description || data?.msg || "Đăng nhập admin thất bại.");
+        return;
+      }
+      sessionStorage.setItem("lylia_admin_token", data.access_token);
+      sessionStorage.setItem("lylia_admin_email", data.user?.email || adminEmailInput.trim());
+      setAdminToken(data.access_token);
+      setAdminEmailLogged(data.user?.email || adminEmailInput.trim());
+      setAdminPasswordInput("");
+      setShowAdminLogin(false);
+      setAdminEditMode(true);
+      setShiftNotice("Đã đăng nhập admin. Bạn có thể bấm 'Chỉnh sửa lịch học' để đổi trạng thái ca.");
+    } catch {
+      setAdminLoginErr("Lỗi kết nối khi đăng nhập admin.");
+    } finally {
+      setAdminLoggingIn(false);
+    }
+  }
+
+  function handleAdminLogout() {
+    sessionStorage.removeItem("lylia_admin_token");
+    sessionStorage.removeItem("lylia_admin_email");
+    setAdminToken("");
+    setAdminEmailLogged("");
+    setAdminEditMode(false);
+    setShiftNotice("Đã đăng xuất quyền admin.");
+  }
+
   async function handleSetShiftStatus(shift, nextStatus) {
-    if (!ADMIN_API_URL || !isVerifiedAdmin || !adminToken) {
-      setShiftNotice(
-        "Chưa có backend xác thực admin: 2 nút đổi trạng thái bị khóa để tránh người dùng tự sửa trên trình duyệt."
-      );
+    if (!isVerifiedAdmin || !adminToken) {
+      setShowAdminLogin(true);
+      setShiftNotice("Vui lòng đăng nhập admin để đổi trạng thái ca học.");
       return;
     }
 
@@ -230,8 +287,9 @@ export default function App() {
           updated_at: new Date().toISOString(),
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setShiftNotice("Backend từ chối cập nhật (kiểm tra quyền admin).");
+        setShiftNotice(data?.error || `Backend từ chối cập nhật (mã ${res.status}).`);
         return;
       }
       setScheduleByDay((prev) => ({
@@ -243,7 +301,9 @@ export default function App() {
       if (selectedShift?.id === shift.id && nextStatus !== "available") {
         setSelectedShift(null);
       }
-      setShiftNotice(`Đã cập nhật ${shift.name} (${DAYS.find((d) => d.id === activeDay)?.label}) sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`);
+      setShiftNotice(
+        `Đã cập nhật ${shift.name} (${DAYS.find((d) => d.id === activeDay)?.label}) sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`
+      );
     } catch {
       setShiftNotice("Không lưu được lên backend. Vui lòng thử lại.");
     } finally {
@@ -288,7 +348,7 @@ export default function App() {
 
   const renderStatusControls = (s) => {
     const isAvail = s.status === "available";
-    const canEdit = Boolean(ADMIN_API_URL && isVerifiedAdmin && adminToken && adminEditMode);
+    const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode);
     const busyRow = savingShiftId === s.id;
 
     return (
@@ -368,13 +428,38 @@ export default function App() {
           <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Chọn thời gian phù hợp để bắt đầu hành trình học tiếng Trung cùng Lylia nhé!</p>
         </div>
 
-        {/* Chỉ hiển thị khi backend đã xác thực admin */}
-        {ADMIN_API_URL && isVerifiedAdmin && adminToken && (
-          <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
-            {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
-          </button>
-        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {isVerifiedAdmin ? (
+            <>
+              <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
+                {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
+              </button>
+              <button type="button" onClick={handleAdminLogout} style={{ ...btnSub, fontSize: 12 }}>
+                Thoát admin ({adminEmailLogged || "admin"})
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setShowAdminLogin((v) => !v)} style={{ ...btnSub, fontSize: 12 }}>
+              Đăng nhập admin
+            </button>
+          )}
+        </div>
       </div>
+
+      {!isVerifiedAdmin && showAdminLogin && (
+        <form onSubmit={handleAdminLogin} style={{ marginTop: 14, padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
+          <strong style={{ fontSize: 14 }}>Đăng nhập tài khoản admin (Supabase Auth)</strong>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
+            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Xác nhận"}</button>
+            <button type="button" onClick={() => setShowAdminLogin(false)} style={btnSub}>Đóng</button>
+          </div>
+          {adminLoginErr && <div style={{ color: "#A62626", fontSize: 13 }}>{adminLoginErr}</div>}
+        </form>
+      )}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18, marginBottom: 14 }}>
         {DAYS.map((d) => {
@@ -509,129 +594,4 @@ export default function App() {
       )}
 
       {shiftNotice && (
-        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
-      )}
-    </section>
-  );
-
-  return (
-    <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.95)", borderBottom: `1px solid ${P.border}` }}>
-        <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
-            <strong style={{ fontFamily: '"Playfair Display", serif', fontSize: 17 }}>LYLIA CHINESE</strong> <span style={{ color: P.deep }}>莉莉中文</span>
-          </button>
-          <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {NAV.map(([r, l]) => (
-              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
-            ))}
-            <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
-          </nav>
-        </div>
-      </header>
-
-      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 64px", display: "grid", gap: 22 }}>
-        {route === "home" && (
-          <>
-            <section style={{ ...card, textAlign: "center" }}>
-              <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
-              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, slide riêng, hỗ trợ online và trực tiếp.</p>
-              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-                <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ca trống</button>
-                <button type="button" onClick={() => go("courses")} style={btnSub}>Khám phá khóa học</button>
-              </div>
-            </section>
-            {renderScheduleSection()}
-          </>
-        )}
-
-        {route === "schedule" && renderScheduleSection()}
-
-        {route === "courses" && (
-          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-            {COURSES.map((c) => (
-              <div key={c.id} style={card}>
-                <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
-                <div style={{ fontSize: 13, color: P.soft }}>{c.sessions} buổi cố định</div>
-                <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
-                <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
-              </div>
-            ))}
-          </section>
-        )}
-
-        {route === "course" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{detail.label} ({detail.sessions} buổi)</h1>
-            <p style={{ color: P.soft }}>{detail.sum}</p>
-            <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
-            <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
-          </section>
-        )}
-
-        {route === "tutor" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
-            <p style={{ color: P.soft, lineHeight: 1.7 }}>LYLIA CHINESE đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng và kiểm tra sau từng giai đoạn.</p>
-          </section>
-        )}
-
-        {route === "materials" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu chung HSK 1–4</h1>
-            <iframe src={`https://drive.google.com/embeddedfolderview?id=${PUBLIC_DRIVE_ID}#list`} title="Tài liệu chung" style={{ width: "100%", height: 380, border: `1px solid ${P.border}`, borderRadius: 14 }} />
-          </section>
-        )}
-
-        {route === "register-course" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
-            <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
-              <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>
-                {ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}
-              </select>
-              <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
-                <option value="group">Nhóm 3–5 người</option>
-                <option value="one">1:1</option>
-              </select>
-              <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
-              <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
-              <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
-              <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
-                <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
-              </div>
-            </form>
-            {msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}
-          </section>
-        )}
-
-        {route === "login" && (
-          <section style={{ ...card, maxWidth: 480 }}>
-            <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
-            <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-              <input required placeholder="Mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
-              <button type="submit" style={btnMain}>Vào khu vực học tập</button>
-            </form>
-            {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
-          </section>
-        )}
-
-        {route === "portal" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
-            {auth ? (
-              <>
-                <p>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>
-                <iframe src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID}#list`} title="Khu vực học viên" style={{ width: "100%", height: 380, border: `1px solid ${P.border}`, borderRadius: 14 }} />
-              </>
-            ) : (
-              <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
-  );
-}
+        <div style={{ marginTop: 12, padding
