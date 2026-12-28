@@ -209,8 +209,10 @@ export default function App() {
           <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>2. Đăng ký & gửi Zalo</h2>
           <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
             <input
-              type="text"
-              placeholder="Họ và tên học viên"
-              value={studentName}
-              onChange={(e) => setStudentName(e.target.value)}
-              style={{ padding: 10, borderRadius: 8, border: "1px solid #D5
+  type="text"
+  placeholder="Họ và tên học viên"
+  value={studentName}
+  onChange={(e) => setStudentName(e.target.value)}
+  style={{ padding: 10, borderRadius: 8 }}
+/>
+/>
