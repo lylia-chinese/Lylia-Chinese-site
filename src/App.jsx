@@ -129,6 +129,7 @@ export default function App() {
   const [shiftNote, setShiftNote] = useState("");
   const [shiftNotice, setShiftNotice] = useState("");
   const [submittingShift, setSubmittingShift] = useState(false);
+  const [lastAdminShiftChange, setLastAdminShiftChange] = useState(null);
 
   const [waitlist, setWaitlist] = useState([]);
 
@@ -148,6 +149,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
   const [selectedCourseShiftIds, setSelectedCourseShiftIds] = useState([]);
+  const [courseShiftHistory, setCourseShiftHistory] = useState([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -255,9 +257,34 @@ export default function App() {
 
   function toggleCourseShift(shiftId) {
     setSelectedCourseShiftIds((prev) => {
-      if (prev.includes(shiftId)) return prev.filter((x) => x !== shiftId);
-      if (prev.length >= 3) return prev;
-      return [...prev, shiftId];
+      let next = prev;
+      if (prev.includes(shiftId)) {
+        next = prev.filter((x) => x !== shiftId);
+      } else if (prev.length < 3) {
+        next = [...prev, shiftId];
+      }
+      if (next !== prev) {
+        setCourseShiftHistory((hist) => [...hist, prev]);
+      }
+      return next;
+    });
+  }
+
+  function undoCourseShift() {
+    setCourseShiftHistory((hist) => {
+      if (hist.length === 0) return hist;
+      const previous = hist[hist.length - 1];
+      setSelectedCourseShiftIds(previous);
+      return hist.slice(0, -1);
+    });
+  }
+
+  function clearCourseShifts() {
+    setSelectedCourseShiftIds((prev) => {
+      if (prev.length > 0) {
+        setCourseShiftHistory((hist) => [...hist, prev]);
+      }
+      return [];
     });
   }
 
@@ -361,14 +388,17 @@ export default function App() {
     setAdminToken("");
     setAdminEmailLogged("");
     setAdminEditMode(false);
+    setLastAdminShiftChange(null);
     setShiftNotice("Đã đăng xuất quyền admin.");
   }
 
-  async function handleSetShiftStatus(shift, nextStatus) {
+  async function handleSetShiftStatus(shift, nextStatus, { isUndo = false } = {}) {
     if (!isVerifiedAdmin || !adminToken) {
       setShowAdminLogin(true);
       return;
     }
+    const prevStatus = shift.status;
+    const targetDay = shift.dayOfWeek || activeDay;
     setSavingShiftId(shift.id);
     setShiftNotice("");
     try {
@@ -378,7 +408,7 @@ export default function App() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${adminToken}`,
         },
-        body: JSON.stringify({ day_of_week: activeDay, status: nextStatus, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ day_of_week: targetDay, status: nextStatus, updated_at: new Date().toISOString() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -387,14 +417,35 @@ export default function App() {
       }
       setScheduleByDay((prev) => ({
         ...prev,
-        [activeDay]: (prev[activeDay] || []).map((s) =>
+        [targetDay]: (prev[targetDay] || []).map((s) =>
           s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s
         ),
       }));
+      if (!isUndo) {
+        setLastAdminShiftChange({
+          shiftId: shift.id,
+          shiftName: shift.name,
+          dayOfWeek: targetDay,
+          previousStatus: prevStatus,
+          nextStatus,
+        });
+      } else {
+        setLastAdminShiftChange(null);
+      }
       setShiftNotice(`Đã cập nhật ${shift.name} sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`);
     } finally {
       setSavingShiftId("");
     }
+  }
+
+  async function handleUndoAdminShiftChange() {
+    if (!lastAdminShiftChange) return;
+    const snap = lastAdminShiftChange;
+    await handleSetShiftStatus(
+      { id: snap.shiftId, name: snap.shiftName, dayOfWeek: snap.dayOfWeek, status: snap.nextStatus },
+      snap.previousStatus,
+      { isUndo: true }
+    );
   }
 
   async function onSubmitCourse(e) {
@@ -757,8 +808,20 @@ export default function App() {
           </div>
         )}
 
-        {shiftNotice && (
-          <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
+        {(shiftNotice || (isVerifiedAdmin && lastAdminShiftChange)) && (
+          <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span>{shiftNotice}</span>
+            {isVerifiedAdmin && lastAdminShiftChange && (
+              <button
+                type="button"
+                disabled={savingShiftId === lastAdminShiftChange.shiftId}
+                onClick={handleUndoAdminShiftChange}
+                style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}
+              >
+                Hoàn tác chốt lịch ({lastAdminShiftChange.shiftName})
+              </button>
+            )}
+          </div>
         )}
       </section>
     );
@@ -865,7 +928,27 @@ export default function App() {
               <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: "#FFF8FB" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                   <strong style={{ fontSize: 13 }}>Chọn ca học theo lịch trang chủ (tối đa 3 ca/tuần)</strong>
-                  <span style={{ fontSize: 12, color: P.deep, fontWeight: 600 }}>Đã chọn: {selectedCourseShiftIds.length}/3 ca</span>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12, color: P.deep, fontWeight: 600 }}>Đã chọn: {selectedCourseShiftIds.length}/3 ca</span>
+                    {courseShiftHistory.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={undoCourseShift}
+                        style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.border}`, background: P.white, color: P.ink, fontSize: 12, cursor: "pointer" }}
+                      >
+                        Hoàn tác
+                      </button>
+                    )}
+                    {selectedCourseShiftIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearCourseShifts}
+                        style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontSize: 12, cursor: "pointer" }}
+                      >
+                        Bỏ chọn tất cả
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {DAYS.map((d) => (
