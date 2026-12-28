@@ -46,7 +46,7 @@ const STUDENT_CODES = [
   { code: "LYLIA-HSK3-S01", courseId: "hsk3", mode: "one", status: "active" },
   { code: "LYLIA-HSK4-N01", courseId: "hsk4", mode: "group", status: "active" },
   { code: "LYLIA-HSK4-S01", courseId: "hsk4", mode: "one", status: "active" },
-  { code: "LYLIA-HSK13-N01", courseId: "combo-hsk1-3", mode: "group", status: "active" },
+  { code: "LYLIA-HSK13-N01", student: "Cường", courseId: "combo-hsk1-3", mode: "group", status: "active" },
   { code: "LYLIA-HSK13-S01", courseId: "combo-hsk1-3", mode: "one", status: "active" },
 ];
 const DEMO_MATERIALS = [
