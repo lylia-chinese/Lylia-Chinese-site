@@ -36,7 +36,19 @@ const COMBO = {
   code: "LYLIA-HSK13",
   docs: "Trọn bộ học liệu HSK 1, HSK 2, HSK 3 (70 buổi)",
 };
-
+const STUDENT_CODES = [
+  { code: "LYLIA-HSK1-N01", courseId: "hsk1", mode: "group", status: "active" },
+  { code: "LYLIA-HSK1-N02", courseId: "hsk1", mode: "group", status: "active" },
+  { code: "LYLIA-HSK1-S01", courseId: "hsk1", mode: "one", status: "active" },
+  { code: "LYLIA-HSK2-N01", courseId: "hsk2", mode: "group", status: "active" },
+  { code: "LYLIA-HSK2-S01", courseId: "hsk2", mode: "one", status: "active" },
+  { code: "LYLIA-HSK3-N01", courseId: "hsk3", mode: "group", status: "active" },
+  { code: "LYLIA-HSK3-S01", courseId: "hsk3", mode: "one", status: "active" },
+  { code: "LYLIA-HSK4-N01", courseId: "hsk4", mode: "group", status: "active" },
+  { code: "LYLIA-HSK4-S01", courseId: "hsk4", mode: "one", status: "active" },
+  { code: "LYLIA-HSK13-N01", courseId: "combo-hsk1-3", mode: "group", status: "active" },
+  { code: "LYLIA-HSK13-S01", courseId: "combo-hsk1-3", mode: "one", status: "active" },
+];
 const DEMO_MATERIALS = [
   {
     id: "m1",
