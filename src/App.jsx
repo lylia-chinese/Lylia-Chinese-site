@@ -594,4 +594,129 @@ export default function App() {
       )}
 
       {shiftNotice && (
-        <div style={{ marginTop: 12, padding
+        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
+      )}
+    </section>
+  );
+
+  return (
+    <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
+      <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.95)", borderBottom: `1px solid ${P.border}` }}>
+        <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
+            <strong style={{ fontFamily: '"Playfair Display", serif', fontSize: 17 }}>LYLIA CHINESE</strong> <span style={{ color: P.deep }}>莉莉中文</span>
+          </button>
+          <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {NAV.map(([r, l]) => (
+              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
+            ))}
+            <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
+          </nav>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 64px", display: "grid", gap: 22 }}>
+        {route === "home" && (
+          <>
+            <section style={{ ...card, textAlign: "center" }}>
+              <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
+              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, slide riêng, hỗ trợ online và trực tiếp.</p>
+              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ca trống</button>
+                <button type="button" onClick={() => go("courses")} style={btnSub}>Khám phá khóa học</button>
+              </div>
+            </section>
+            {renderScheduleSection()}
+          </>
+        )}
+
+        {route === "schedule" && renderScheduleSection()}
+
+        {route === "courses" && (
+          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+            {COURSES.map((c) => (
+              <div key={c.id} style={card}>
+                <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
+                <div style={{ fontSize: 13, color: P.soft }}>{c.sessions} buổi cố định</div>
+                <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
+                <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {route === "course" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{detail.label} ({detail.sessions} buổi)</h1>
+            <p style={{ color: P.soft }}>{detail.sum}</p>
+            <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
+            <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
+          </section>
+        )}
+
+        {route === "tutor" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
+            <p style={{ color: P.soft, lineHeight: 1.7 }}>LYLIA CHINESE đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng và kiểm tra sau từng giai đoạn.</p>
+          </section>
+        )}
+
+        {route === "materials" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu chung HSK 1–4</h1>
+            <iframe src={`https://drive.google.com/embeddedfolderview?id=${PUBLIC_DRIVE_ID}#list`} title="Tài liệu chung" style={{ width: "100%", height: 380, border: `1px solid ${P.border}`, borderRadius: 14 }} />
+          </section>
+        )}
+
+        {route === "register-course" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
+            <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
+              <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>
+                {ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}
+              </select>
+              <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
+                <option value="group">Nhóm 3–5 người</option>
+                <option value="one">1:1</option>
+              </select>
+              <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
+              <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
+              <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
+              <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
+                <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
+              </div>
+            </form>
+            {msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}
+          </section>
+        )}
+
+        {route === "login" && (
+          <section style={{ ...card, maxWidth: 480 }}>
+            <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
+            <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
+              <input required placeholder="Mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
+              <button type="submit" style={btnMain}>Vào khu vực học tập</button>
+            </form>
+            {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
+          </section>
+        )}
+
+        {route === "portal" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
+            {auth ? (
+              <>
+                <p>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>
+                <iframe src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID}#list`} title="Khu vực học viên" style={{ width: "100%", height: 380, border: `1px solid ${P.border}`, borderRadius: 14 }} />
+              </>
+            ) : (
+              <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
