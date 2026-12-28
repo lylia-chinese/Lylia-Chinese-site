@@ -91,6 +91,13 @@ const STUDENT_CODES = [
 ];
 
 const ALL = [...COURSES, COMBO];
+const DEFAULT_SESSIONS_BY_LEVEL = {
+  HSK1: 15,
+  HSK2: 20,
+  HSK3: 35,
+  HSK4: 45,
+};
+
 const NAV = [
   ["home", "Trang chủ"],
   ["courses", "Khóa học"],
@@ -116,7 +123,6 @@ export default function App() {
   const [shiftCourse, setShiftCourse] = useState("HSK1");
   const [shiftFormat, setShiftFormat] = useState("Online");
   const [shiftClassType, setShiftClassType] = useState("group");
-  const [desiredSessions, setDesiredSessions] = useState(15);
   const [backupShiftIds, setBackupShiftIds] = useState([]);
   const [shiftName, setShiftName] = useState("");
   const [shiftPhone, setShiftPhone] = useState("");
@@ -141,6 +147,7 @@ export default function App() {
 
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
+  const [selectedCourseShiftIds, setSelectedCourseShiftIds] = useState([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -235,7 +242,6 @@ export default function App() {
     if (preset) {
       setShiftCourse(preset.course_level || "HSK1");
       setShiftClassType("group");
-      setDesiredSessions(Number(preset.desired_sessions) || 15);
     }
   }
 
@@ -247,11 +253,20 @@ export default function App() {
     });
   }
 
+  function toggleCourseShift(shiftId) {
+    setSelectedCourseShiftIds((prev) => {
+      if (prev.includes(shiftId)) return prev.filter((x) => x !== shiftId);
+      if (prev.length >= 3) return prev;
+      return [...prev, shiftId];
+    });
+  }
+
   async function handleSubmitShiftRequest(e) {
     e.preventDefault();
     if (!selectedShift) return;
     setSubmittingShift(true);
     setShiftNotice("");
+    const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
     try {
       const res = await fetch(`${ADMIN_API_URL}/waitlist`, {
         method: "POST",
@@ -261,7 +276,7 @@ export default function App() {
           day_of_week: selectedShift.dayOfWeek,
           course_level: shiftCourse,
           class_type: shiftClassType,
-          desired_sessions: Number(desiredSessions) || 15,
+          desired_sessions: fixedSessions,
           backup_shift_ids: backupShiftIds,
           student_name: shiftName,
           phone: shiftPhone,
@@ -273,7 +288,7 @@ export default function App() {
         setWaitlist((prev) => [data.item, ...prev]);
         setShiftNotice(
           shiftClassType === "group"
-            ? `Đã vào danh sách chờ nhóm (${data.item.student_alias}, ${desiredSessions} buổi). Người sau sẽ thấy ca này để ghép lớp.`
+            ? `Đã vào danh sách chờ nhóm (${data.item.student_alias}, ${fixedSessions} buổi mặc định). Người sau sẽ thấy ca này để ghép lớp.`
             : "Đã gửi yêu cầu đăng ký, Lylia sẽ liên hệ xác nhận lịch học với bạn."
         );
       } else {
@@ -394,12 +409,24 @@ export default function App() {
         const formatVal = formatMatch
           ? (/offline|trực tiếp/i.test(formatMatch[1]) ? "Trực tiếp" : "Online")
           : (shiftFormat || "Online");
+
+        const allShiftsFlat = DAYS.flatMap((d) =>
+          (scheduleByDay[d.id] || []).map((s) => ({ ...s, dayLabel: d.label }))
+        );
+        const pickedShifts = allShiftsFlat.filter((s) => selectedCourseShiftIds.includes(s.id));
+        const pickedShiftsText = pickedShifts
+          .map((s) => `${s.dayLabel} ${s.name} (${s.start}–${s.end})`)
+          .join("; ");
         const slotMatch = noteText.match(/(ca\s*\d+|ca\s*phụ\s*sáng|ca\s*tối|\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2})/i);
-        const shiftSlotVal = slotMatch
-          ? slotMatch[0]
-          : (selectedShift ? `${selectedShift.name} (${selectedShift.start}–${selectedShift.end})` : "");
+        const shiftSlotVal =
+          pickedShiftsText ||
+          slotMatch?.[0] ||
+          (selectedShift ? `${selectedShift.name} (${selectedShift.start}–${selectedShift.end})` : "");
         const sessionCount = active.sessions;
         const levelDetailVal = email ? `${sessionCount} buổi mặc định · Email: ${email}` : `${sessionCount} buổi mặc định`;
+        const goalText = pickedShiftsText
+          ? `${noteText ? `${noteText} · ` : ""}Ca đăng ký (${pickedShifts.length}/3): ${pickedShiftsText}`
+          : noteText;
 
         const payload = {
           orderType: "Đăng ký khóa",
@@ -407,7 +434,7 @@ export default function App() {
           phone: String(phone || "").trim(),
           email: String(email || "").trim(),
           levelDetail: levelDetailVal,
-          goal: noteText,
+          goal: goalText,
           level: active.label,
           format: formatVal,
           mode,
@@ -513,6 +540,7 @@ export default function App() {
   const renderScheduleSection = () => {
     const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
     const otherShiftsSameDay = dayShifts.filter((s) => s.id !== selectedShift?.id && s.status === "available");
+    const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
 
     return (
       <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, #FFF3F8 100%)` }}>
@@ -520,7 +548,7 @@ export default function App() {
           <div>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE</span>
             <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.ink }}>LỊCH HỌC & GHÉP NHÓM LINH HOẠT</h2>
-            <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Bấm vào ca học để xem danh sách chờ ẩn danh, chọn số buổi mong muốn hoặc xin ghép nhóm.</p>
+            <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Bấm vào ca học để xem danh sách chờ ẩn danh hoặc xin ghép nhóm theo số buổi mặc định của khóa.</p>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -650,7 +678,7 @@ export default function App() {
                 <div style={{ display: "grid", gap: 8 }}>
                   {pickedQueue.map((w) => (
                     <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 13, background: P.white, padding: "8px 12px", borderRadius: 10 }}>
-                      <span><b>{w.student_alias}</b> · {w.course_level} · {w.desired_sessions} buổi</span>
+                      <span><b>{w.student_alias}</b> · {w.course_level} · {DEFAULT_SESSIONS_BY_LEVEL[w.course_level] || w.desired_sessions || 15} buổi</span>
                       <div style={{ display: "flex", gap: 6 }}>
                         <button type="button" onClick={() => openShiftForm(selectedShift, w)} style={{ ...btnSub, padding: "5px 10px", fontSize: 12 }}>
                           Ghép vào nhóm này
@@ -683,15 +711,9 @@ export default function App() {
                   <option value="Online">Online</option>
                   <option value="Trực tiếp">Trực tiếp</option>
                 </select>
-                <input
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={desiredSessions}
-                  onChange={(e) => setDesiredSessions(e.target.value)}
-                  placeholder="Số buổi mong muốn"
-                  style={inp}
-                />
+                <div style={{ ...inp, background: "#FAF5F8", color: P.soft, display: "flex", alignItems: "center" }}>
+                  Mặc định: {fixedSessions} buổi
+                </div>
               </div>
 
               {shiftClassType === "group" && otherShiftsSameDay.length > 0 && (
@@ -763,7 +785,7 @@ export default function App() {
           <>
             <section style={{ ...card, textAlign: "center" }}>
               <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
-              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, chọn số buổi linh hoạt, ghép nhóm qua danh sách chờ ẩn danh.</p>
+              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, số buổi mặc định theo khóa, ghép nhóm qua danh sách chờ ẩn danh.</p>
               <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
                 <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ghép nhóm</button>
                 <button type="button" onClick={() => go("courses")} style={btnSub}>Khám phá khóa học</button>
@@ -839,6 +861,61 @@ export default function App() {
               <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
               <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
               <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
+
+              <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: "#FFF8FB" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <strong style={{ fontSize: 13 }}>Chọn ca học theo lịch trang chủ (tối đa 3 ca/tuần)</strong>
+                  <span style={{ fontSize: 12, color: P.deep, fontWeight: 600 }}>Đã chọn: {selectedCourseShiftIds.length}/3 ca</span>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {DAYS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setActiveDay(d.id)}
+                      style={{
+                        padding: "5px 10px",
+                        borderRadius: 999,
+                        border: `1px solid ${activeDay === d.id ? P.deep : P.border}`,
+                        background: activeDay === d.id ? P.deep : P.white,
+                        color: activeDay === d.id ? P.white : P.ink,
+                        fontSize: 12,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {(scheduleByDay[activeDay] || []).map((s) => {
+                    const isBooked = s.status !== "available";
+                    const isPicked = selectedCourseShiftIds.includes(s.id);
+                    const isMaxed = !isPicked && selectedCourseShiftIds.length >= 3;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        disabled={isBooked || isMaxed}
+                        onClick={() => toggleCourseShift(s.id)}
+                        style={{
+                          padding: "7px 11px",
+                          borderRadius: 12,
+                          border: `1px solid ${isBooked ? P.border : isPicked ? P.deep : P.pink}`,
+                          background: isBooked ? P.bookedBg : isPicked ? P.pastel : P.white,
+                          color: isBooked ? P.bookedText : P.ink,
+                          fontSize: 12,
+                          cursor: isBooked || isMaxed ? "not-allowed" : "pointer",
+                          opacity: isMaxed ? 0.55 : 1,
+                        }}
+                      >
+                        {isBooked ? "🔒 " : isPicked ? "✓ " : ""}{s.name} ({s.start}–{s.end})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                 <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
                 <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
