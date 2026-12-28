@@ -3,6 +3,9 @@ import React, { useEffect, useMemo, useState } from "react";
 const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || "";
 const ZALO_PHONE = import.meta.env.VITE_ZALO_PHONE || "0395194601";
 
+const PUBLIC_DRIVE_ID = "1drTxPwAK7W7prJA7upX5Q4VEP2eC-iyc";
+const PRIVATE_DRIVE_ID = "1Fh3ESfeYyTgVRaEki51w13db4R2Q22Q5";
+
 const P = {
   pastel: "#F5DCE8",
   pink: "#EABBD2",
@@ -121,6 +124,7 @@ export default function App() {
   const btnMain = { padding: "12px 20px", borderRadius: 14, border: "none", background: P.deep, color: P.white, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" };
   const btnSub = { padding: "12px 20px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" };
   const inp = { padding: 12, borderRadius: 12, border: `1px solid ${P.border}`, background: P.white, color: P.ink };
+  const driveFrame = { width: "100%", height: 420, border: `1px solid ${P.border}`, borderRadius: 14, background: P.white, marginTop: 12 };
 
   return (
     <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
@@ -255,15 +259,30 @@ export default function App() {
         )}
 
         {route === "materials" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu học tập</h1>
-            <form onSubmit={(e) => { e.preventDefault(); setUnlocked(ALL.find((x) => x.code === unlockCode.trim().toUpperCase()) || "BAD"); }} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <input value={unlockCode} onChange={(e) => setUnlockCode(e.target.value)} placeholder="Mã: LYLIA-HSK1..HSK4 hoặc LYLIA-HSK13" style={{ ...inp, flex: 1, minWidth: 220 }} />
-              <button type="submit" style={btnMain}>Mở khóa</button>
-            </form>
-            {unlocked === "BAD" && <p style={{ color: "#A62626" }}>Mã không hợp lệ.</p>}
-            {unlocked && unlocked !== "BAD" && <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg }}><b>{unlocked.label}</b>: {unlocked.docs}</div>}
-          </section>
+          <>
+            <section style={card}>
+              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu chung HSK 1–4</h1>
+              <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>Giáo trình và slide tham khảo dành cho mọi người.</p>
+              <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ ...btnSub, padding: "8px 14px", fontSize: 13 }}>
+                Mở trực tiếp trên Google Drive
+              </a>
+              <iframe
+                src={`https://drive.google.com/embeddedfolderview?id=${PUBLIC_DRIVE_ID}#list`}
+                title="Tài liệu chung HSK 1-4"
+                style={driveFrame}
+              />
+            </section>
+
+            <section style={card}>
+              <h2 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Mở khóa tài liệu theo mã lớp</h2>
+              <form onSubmit={(e) => { e.preventDefault(); setUnlocked(ALL.find((x) => x.code === unlockCode.trim().toUpperCase()) || "BAD"); }} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <input value={unlockCode} onChange={(e) => setUnlockCode(e.target.value)} placeholder="Mã: LYLIA-HSK1..HSK4 hoặc LYLIA-HSK13" style={{ ...inp, flex: 1, minWidth: 220 }} />
+                <button type="submit" style={btnMain}>Mở khóa</button>
+              </form>
+              {unlocked === "BAD" && <p style={{ color: "#A62626" }}>Mã không hợp lệ.</p>}
+              {unlocked && unlocked !== "BAD" && <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg }}><b>{unlocked.label}</b>: {unlocked.docs}</div>}
+            </section>
+          </>
         )}
 
         {(route === "trial" || route === "register-course") && (
@@ -308,7 +327,26 @@ export default function App() {
         {route === "portal" && (
           <section style={card}>
             <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Khu vực học tập riêng của học viên</h1>
-            {auth ? <div>Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}</div> : <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>}
+            {auth ? (
+              <div>
+                <div style={{ marginBottom: 14 }}>
+                  Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}
+                </div>
+                <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>
+                  Video giảng bài, đề kiểm tra và file ôn tập (cần đăng nhập đúng email được cấp quyền trên Google Drive).
+                </p>
+                <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ ...btnSub, padding: "8px 14px", fontSize: 13 }}>
+                  Mở trực tiếp trên Google Drive
+                </a>
+                <iframe
+                  src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID}#list`}
+                  title="Khu vực học viên Lylia Chinese"
+                  style={driveFrame}
+                />
+              </div>
+            ) : (
+              <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
+            )}
           </section>
         )}
       </main>
