@@ -772,7 +772,7 @@ export default function App() {
             <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
               {avatarOk && (
                 <img
-                  src="/lylia-avatar.jpg"
+                  src="/Screenshot 2026-12-27 140446.png"
                   alt="Gia sư Lylia"
                   onError={() => setAvatarOk(false)}
                   style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }}
