@@ -388,13 +388,43 @@ export default function App() {
     setMsg("");
     try {
       if (APPS_SCRIPT_URL) {
+        const orderCode = `LYLIA-${Date.now().toString().slice(-6)}`;
+        const noteText = String(note || "").trim();
+        const formatMatch = noteText.match(/\b(online|trực tiếp|offline)\b/i);
+        const formatVal = formatMatch
+          ? (/offline|trực tiếp/i.test(formatMatch[1]) ? "Trực tiếp" : "Online")
+          : (shiftFormat || "Online");
+        const slotMatch = noteText.match(/(ca\s*\d+|ca\s*phụ\s*sáng|ca\s*tối|\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2})/i);
+        const shiftSlotVal = slotMatch
+          ? slotMatch[0]
+          : (selectedShift ? `${selectedShift.name} (${selectedShift.start}–${selectedShift.end})` : "");
+        const sessionCount = Number(desiredSessions) > 0 ? Number(desiredSessions) : active.sessions;
+        const levelDetailVal = email ? `${sessionCount} buổi · Email: ${email}` : `${sessionCount} buổi`;
+
+        const payload = {
+          orderType: "Đăng ký khóa",
+          name: String(name || "").trim(),
+          phone: String(phone || "").trim(),
+          email: String(email || "").trim(),
+          levelDetail: levelDetailVal,
+          goal: noteText,
+          level: active.label,
+          format: formatVal,
+          mode,
+          modeLabel,
+          shiftSlot: shiftSlotVal,
+          totalFee: fee,
+          orderCode,
+          note: noteText,
+        };
+
         await fetch(APPS_SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, phone, email, note, level: active.label, mode: modeLabel, totalFee: fee }),
+          body: JSON.stringify(payload),
         });
-        setMsg("Đăng ký thành công, Lylia sẽ liên hệ xác nhận lịch học với bạn");
+        setMsg(`Đăng ký thành công (mã ${orderCode}), Lylia sẽ liên hệ xác nhận lịch học với bạn`);
       } else {
         setMsg("Chưa cấu hình VITE_APPS_SCRIPT_URL; bạn có thể liên hệ trực tiếp qua Zalo.");
       }
@@ -772,7 +802,7 @@ export default function App() {
             <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
               {avatarOk && (
                 <img
-                  src="/Screenshot 2026-12-27 140446.png"
+                  src="/lylia-avatar.jpg"
                   alt="Gia sư Lylia"
                   onError={() => setAvatarOk(false)}
                   style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }}
