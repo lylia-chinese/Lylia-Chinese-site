@@ -38,16 +38,91 @@ const COMBO = {
 };
 
 const DEMO_MATERIALS = [
-  { level: "HSK 1", tag: "Slide mẫu", title: "Bảng Pinyin & 4 thanh điệu cơ bản", desc: "Bản xem thử miễn phí giúp người mới nắm cách ghép âm nhanh." },
-  { level: "HSK 2", tag: "Ngữ pháp", title: "10 cấu trúc giao tiếp đời sống hay dùng", desc: "Tóm tắt ngắn gọn kèm ví dụ phiên âm và nghĩa tiếng Việt." },
-  { level: "HSK 3", tag: "Phiếu viết", title: "Mẫu tập viết chữ Hán theo bộ thủ", desc: "File demo hướng dẫn thứ tự nét cho nhóm từ vựng trọng tâm." },
-  { level: "HSK 4", tag: "Đề luyện tập", title: "Trích đoạn đọc hiểu HSK 4 có giải thích", desc: "Giúp học viên làm quen nhịp độ đề và cách phân tích từ khóa." },
+  {
+    id: "m1",
+    level: "HSK 1",
+    tag: "Slide mẫu",
+    title: "Bảng Pinyin & 4 thanh điệu cơ bản",
+    desc: "Bản xem thử miễn phí giúp người mới nắm cách ghép âm nhanh.",
+    content: [
+      "Thanh 1 (ˉ): cao, bằng, giữ đều giọng — vd: mā (妈 - mẹ).",
+      "Thanh 2 (ˊ): lên giọng như hỏi — vd: má (麻 - cây gai/tê).",
+      "Thanh 3 (ˇ): hạ thấp rồi hơi nâng — vd: mǎ (马 - ngựa).",
+      "Thanh 4 (ˋ): rơi mạnh, dứt khoát — vd: mà (骂 - mắng).",
+      "Mẹo luyện: đọc liền 4 âm mā - má - mǎ - mà trên 1 hơi để giữ đúng biên độ.",
+    ],
+  },
+  {
+    id: "m2",
+    level: "HSK 2",
+    tag: "Ngữ pháp",
+    title: "10 cấu trúc giao tiếp đời sống hay dùng",
+    desc: "Tóm tắt ngắn gọn kèm ví dụ phiên âm và nghĩa tiếng Việt.",
+    content: [
+      "因为……所以…… (yīnwèi... suǒyǐ...): Vì... nên... — 因为下雨了，所以我晚到了。",
+      "已经 + V/Adj + 了 (yǐjīng... le): Đã... rồi — 我已经做完作业了。",
+      "会 + V (huì + V): Biết làm (qua học tập) — 她会说一点儿汉语。",
+      "比 + Adj (bǐ + Adj): So với... — 今天比昨天冷。",
+    ],
+  },
+  {
+    id: "m3",
+    level: "HSK 3",
+    tag: "Phiếu viết",
+    title: "Mẫu tập viết chữ Hán theo bộ thủ",
+    desc: "File demo hướng dẫn thứ tự nét cho nhóm từ vựng trọng tâm.",
+    content: [
+      "学 (xué - học): bộ Tử (子) ở dưới, nét ngang móc cuối cùng; tổng 8 nét.",
+      "习 (xí - ôn tập): chú ý góc gấp gọn, không kéo dài quá khung vuông.",
+      "语 (yǔ - ngôn ngữ): bộ Ngôn (讠) bên trái gọn, vế phải cân đối.",
+      "Quy tắc chung: trên trước dưới sau, trái trước phải sau, vào trước đóng sau.",
+    ],
+  },
+  {
+    id: "m4",
+    level: "HSK 4",
+    tag: "Đề luyện tập",
+    title: "Trích đoạn đọc hiểu HSK 4 có giải thích",
+    desc: "Giúp học viên làm quen nhịp độ đề và cách phân tích từ khóa.",
+    content: [
+      "原文: 很多人以为坚持运动需要很多时间，其实每天散步二十分钟也很有效。",
+      "Câu hỏi: Tác giả muốn nhấn mạnh điều gì?",
+      "Đáp án gợi ý: Duy trì thói quen nhẹ nhàng mỗi ngày quan trọng hơn tập quá sức một lần.",
+    ],
+  },
 ];
 
 const DEMO_PORTAL_ITEMS = [
-  { week: "Tuần 1", type: "Video bài giảng", title: "Buổi 1: Phát âm chuẩn & quy tắc biến điệu", status: "Đã mở" },
-  { week: "Tuần 2", type: "Bài tập & Chữa bài", title: "Phiếu luyện nghe đọc HSK 1–2 (có đáp án)", status: "Đã mở" },
-  { week: "Tuần 3", type: "Đề kiểm tra", title: "Mini Test đánh giá giữa giai đoạn", status: "Cập nhật theo lớp" },
+  {
+    id: "p1",
+    week: "Tuần 1",
+    type: "Video bài giảng",
+    title: "Buổi 1: Phát âm chuẩn & quy tắc biến điệu",
+    status: "Đã mở",
+    summary: "Ôn 21 phụ âm đầu, 36 vận mẫu và quy tắc biến điệu của 不 (bù) & 一 (yī).",
+    exercise: "Đọc to: 不好 (bù hǎo), 不要 (bú yào), 一个 (yí gè), 一天 (yì tiān).",
+    answer: "Đáp án/Ghi chú: 不 trước thanh 4 đổi thành bú; 一 trước thanh 4 đổi thành yì.",
+  },
+  {
+    id: "p2",
+    week: "Tuần 2",
+    type: "Bài tập & Chữa bài",
+    title: "Phiếu luyện nghe đọc HSK 1–2 (có đáp án)",
+    status: "Đã mở",
+    summary: "Luyện nghe bắt từ khóa thời gian – địa điểm và phân biệt câu hỏi có 吗 / 呢.",
+    exercise: "Điền từ: 你明天去图书馆____？(A. 吗  B. 呢  C. 吧)",
+    answer: "Đáp án: A. 吗 (câu hỏi chính xác có/không).",
+  },
+  {
+    id: "p3",
+    week: "Tuần 3",
+    type: "Đề kiểm tra",
+    title: "Mini Test đánh giá giữa giai đoạn",
+    status: "Cập nhật theo lớp",
+    summary: "15 câu trắc nghiệm từ vựng – ngữ pháp + 1 đoạn tự giới thiệu ngắn 80–120 chữ.",
+    exercise: "Gợi ý viết: nêu tên, mục tiêu học HSK và thói quen ôn tập hằng ngày.",
+    answer: "Tiêu chí chấm: đúng cấu trúc thời gian, đủ liên từ, ít lỗi chính tả Pinyin.",
+  },
 ];
 
 const ALL = [...COURSES, COMBO];
@@ -83,6 +158,9 @@ export default function App() {
   const [loginErr, setLoginErr] = useState("");
   const [unlockCode, setUnlockCode] = useState("");
   const [unlocked, setUnlocked] = useState(null);
+  const [openMatId, setOpenMatId] = useState("m1");
+  const [openPortalId, setOpenPortalId] = useState("p1");
+  const [showAnswers, setShowAnswers] = useState({});
 
   useEffect(() => {
     const onHash = () => { setNav(readHash()); setMenuOpen(false); };
@@ -289,20 +367,44 @@ export default function App() {
             <section style={card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                 <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Nội dung demo xem thử</h2>
-                <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, background: P.pastel, color: P.ink, fontWeight: 600 }}>Bản xem thử · Đã gắn dấu Lylia</span>
+                <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, background: P.pastel, color: P.ink, fontWeight: 600 }}>Bấm từng thẻ để đọc nội dung</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
-                {DEMO_MATERIALS.map((item) => (
-                  <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 16, padding: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
-                      <strong style={{ color: P.deep }}>{item.level}</strong>
-                      <span style={{ color: P.soft }}>{item.tag}</span>
+                {DEMO_MATERIALS.map((item) => {
+                  const isOpen = openMatId === item.id;
+                  return (
+                    <div key={item.id} style={{ background: P.bg, border: `1px solid ${isOpen ? P.deep : P.border}`, borderRadius: 16, padding: 14 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
+                        <strong style={{ color: P.deep }}>{item.level}</strong>
+                        <span style={{ color: P.soft }}>{item.tag}</span>
+                      </div>
+                      <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{item.title}</div>
+                      <div style={{ fontSize: 13, color: P.soft, lineHeight: 1.5, marginBottom: 10 }}>{item.desc}</div>
+                      <button
+                        type="button"
+                        onClick={() => setOpenMatId(isOpen ? "" : item.id)}
+                        style={{ ...btnSub, padding: "6px 12px", fontSize: 12, width: "100%" }}
+                      >
+                        {isOpen ? "Thu gọn nội dung" : "Xem nội dung mẫu"}
+                      </button>
                     </div>
-                    <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{item.title}</div>
-                    <div style={{ fontSize: 13, color: P.soft, lineHeight: 1.5 }}>{item.desc}</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {openMatId && (() => {
+                const current = DEMO_MATERIALS.find((x) => x.id === openMatId);
+                if (!current) return null;
+                return (
+                  <div style={{ marginTop: 14, padding: 16, borderRadius: 16, background: "#FFFDFC", border: `1px solid ${P.pink}` }}>
+                    <div style={{ fontSize: 12, color: P.deep, fontWeight: 600 }}>{current.level} · {current.tag}</div>
+                    <h3 style={{ margin: "4px 0 10px", fontSize: 17 }}>{current.title}</h3>
+                    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 14, lineHeight: 1.6 }}>
+                      {current.content.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  </div>
+                );
+              })()}
             </section>
 
             <section style={card}>
@@ -375,18 +477,56 @@ export default function App() {
                   Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10, marginBottom: 16 }}>
-                  {DEMO_PORTAL_ITEMS.map((item) => (
-                    <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 14, padding: 12 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
-                        <strong style={{ color: P.deep }}>{item.week}</strong>
-                        <span style={{ color: P.soft }}>{item.status}</span>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10, marginBottom: 14 }}>
+                  {DEMO_PORTAL_ITEMS.map((item) => {
+                    const isOpen = openPortalId === item.id;
+                    return (
+                      <div key={item.id} style={{ background: P.bg, border: `1px solid ${isOpen ? P.deep : P.border}`, borderRadius: 14, padding: 12 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+                          <strong style={{ color: P.deep }}>{item.week}</strong>
+                          <span style={{ color: P.soft }}>{item.status}</span>
+                        </div>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>{item.type}</div>
+                        <div style={{ fontSize: 12, color: P.soft, marginTop: 2, marginBottom: 8 }}>{item.title}</div>
+                        <button
+                          type="button"
+                          onClick={() => setOpenPortalId(isOpen ? "" : item.id)}
+                          style={{ ...btnSub, padding: "5px 10px", fontSize: 12, width: "100%" }}
+                        >
+                          {isOpen ? "Đang mở" : "Mở bài học"}
+                        </button>
                       </div>
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{item.type}</div>
-                      <div style={{ fontSize: 12, color: P.soft, marginTop: 2 }}>{item.title}</div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+
+                {openPortalId && (() => {
+                  const current = DEMO_PORTAL_ITEMS.find((x) => x.id === openPortalId);
+                  if (!current) return null;
+                  const ansVisible = !!showAnswers[current.id];
+                  return (
+                    <div style={{ padding: 16, borderRadius: 16, background: "#FFFDFC", border: `1px solid ${P.pink}`, marginBottom: 16 }}>
+                      <div style={{ fontSize: 12, color: P.deep, fontWeight: 600 }}>{current.week} · {current.type}</div>
+                      <h3 style={{ margin: "4px 0 6px", fontSize: 16 }}>{current.title}</h3>
+                      <p style={{ margin: "0 0 8px", fontSize: 14, color: P.soft }}>{current.summary}</p>
+                      <div style={{ fontSize: 14, padding: 10, borderRadius: 10, background: P.bg, marginBottom: 10 }}>
+                        <b>Bài tập mẫu:</b> {current.exercise}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAnswers((prev) => ({ ...prev, [current.id]: !prev[current.id] }))}
+                        style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}
+                      >
+                        {ansVisible ? "Ẩn đáp án" : "Xem đáp án / gợi ý"}
+                      </button>
+                      {ansVisible && (
+                        <div style={{ marginTop: 8, fontSize: 13, color: P.ink }}>
+                          {current.answer}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>
                   Video giảng bài, đề kiểm tra và file ôn tập (cần đăng nhập đúng email được cấp quyền trên Google Drive).
