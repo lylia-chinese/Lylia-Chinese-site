@@ -1,32 +1,18 @@
-export default function DriveFoldersSection() {
-  const publicFolderId = "1drTxPwAK7W7prJA7upX5Q4VEP2eC-iyc";
-  const privateFolderId = "1Fh3ESfeYyTgVRaEki51w13db4R2Q22Q5";
-
-  return (
-    <section id="hsk-folders" className="mx-auto max-w-5xl px-4 py-12 space-y-8">
-      <div>
-        <h2 className="text-2xl font-semibold">Tài liệu chung HSK 1–4</h2>
-        <p className="text-sm text-neutral-600 mb-3">
-          Giáo trình và slide tham khảo (mọi người đều xem được).
-        </p>
-        <iframe
-          src={`https://drive.google.com/embeddedfolderview?id=${publicFolderId}#list`}
-          title="Tài liệu chung HSK 1-4"
-          className="w-full h-[420px] rounded-xl border border-neutral-200 bg-white"
-        />
-      </div>
-
-      <div>
-        <h2 className="text-2xl font-semibold">Khu vực học viên</h2>
-        <p className="text-sm text-neutral-600 mb-3">
-          Video giảng bài, đề kiểm tra và file ôn tập (chỉ người được cấp quyền mới xem được).
-        </p>
-        <iframe
-          src={`https://drive.google.com/embeddedfolderview?id=${privateFolderId}#list`}
-          title="Khu vực học viên"
-          className="w-full h-[420px] rounded-xl border border-neutral-200 bg-white"
-        />
-      </div>
-    </section>
-  );
-}
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LYLIA CHINESE · 莉莉中文</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
