@@ -398,8 +398,8 @@ export default function App() {
         const shiftSlotVal = slotMatch
           ? slotMatch[0]
           : (selectedShift ? `${selectedShift.name} (${selectedShift.start}–${selectedShift.end})` : "");
-        const sessionCount = Number(desiredSessions) > 0 ? Number(desiredSessions) : active.sessions;
-        const levelDetailVal = email ? `${sessionCount} buổi · Email: ${email}` : `${sessionCount} buổi`;
+        const sessionCount = active.sessions;
+        const levelDetailVal = email ? `${sessionCount} buổi mặc định · Email: ${email}` : `${sessionCount} buổi mặc định`;
 
         const payload = {
           orderType: "Đăng ký khóa",
@@ -828,7 +828,7 @@ export default function App() {
           <section style={card}>
             <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
             <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
-              <select value={selectedId} onChange={(e) => { setSelectedId(e.target.value); const c = ALL.find((x) => x.id === e.target.value); if (c) setDesiredSessions(c.sessions); }} style={inp}>
+              <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>
                 {ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}
               </select>
               <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
