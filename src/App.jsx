@@ -23,6 +23,8 @@ const P = {
   availText: "#B45382",
   bookedBg: "#F3EFF2",
   bookedText: "#8C828A",
+  waitBg: "#EAF4FB",
+  waitText: "#3C6E91",
 };
 
 const DAYS = [
@@ -113,13 +115,17 @@ export default function App() {
   const [selectedShift, setSelectedShift] = useState(null);
   const [shiftCourse, setShiftCourse] = useState("HSK1");
   const [shiftFormat, setShiftFormat] = useState("Online");
-  const [shiftClassType, setShiftClassType] = useState("Nhóm 3–5 người");
+  const [shiftClassType, setShiftClassType] = useState("group");
+  const [desiredSessions, setDesiredSessions] = useState(15);
+  const [backupShiftIds, setBackupShiftIds] = useState([]);
   const [shiftName, setShiftName] = useState("");
   const [shiftPhone, setShiftPhone] = useState("");
   const [shiftNote, setShiftNote] = useState("");
   const [shiftNotice, setShiftNotice] = useState("");
+  const [submittingShift, setSubmittingShift] = useState(false);
 
-  // Phiên admin thật từ Supabase Auth
+  const [waitlist, setWaitlist] = useState([]);
+
   const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("lylia_admin_token") || "");
   const [adminEmailLogged, setAdminEmailLogged] = useState(() => sessionStorage.getItem("lylia_admin_email") || "");
   const [showAdminLogin, setShowAdminLogin] = useState(false);
@@ -129,6 +135,7 @@ export default function App() {
   const [adminLoggingIn, setAdminLoggingIn] = useState(false);
   const [adminEditMode, setAdminEditMode] = useState(false);
   const [savingShiftId, setSavingShiftId] = useState("");
+  const [avatarOk, setAvatarOk] = useState(true);
 
   const isVerifiedAdmin = Boolean(adminToken);
 
@@ -155,7 +162,6 @@ export default function App() {
     };
   }, []);
 
-  // Tải lịch công khai từ /api/shifts (hỗ trợ cả { shifts: [...] } và [...])
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -179,13 +185,24 @@ export default function App() {
           }
           return next;
         });
-      } catch {
-        // Giữ lịch mặc định nếu chưa kết nối được
-      }
+      } catch {}
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${ADMIN_API_URL}/waitlist`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.waitlist)) {
+          setWaitlist(data.waitlist);
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const go = (r, p = "") => {
@@ -201,19 +218,92 @@ export default function App() {
   const modeLabel = mode === "one" ? "1:1" : "Nhóm 3–5 người";
   const fee = mode === "one" ? active.oneFee : active.groupFee;
 
-  function handlePickShift(shift) {
-    if (shift.status !== "available") return;
+  const waitlistByShift = useMemo(() => {
+    const map = {};
+    for (const item of waitlist) {
+      if (item.status && item.status !== "waiting") continue;
+      if (!map[item.shift_id]) map[item.shift_id] = [];
+      map[item.shift_id].push(item);
+    }
+    return map;
+  }, [waitlist]);
+
+  function openShiftForm(shift, preset = null) {
     setSelectedShift(shift);
     setShiftNotice("");
+    setBackupShiftIds([]);
+    if (preset) {
+      setShiftCourse(preset.course_level || "HSK1");
+      setShiftClassType("group");
+      setDesiredSessions(Number(preset.desired_sessions) || 15);
+    }
   }
 
-  function handleSubmitShiftRequest(e) {
+  function toggleBackupShift(shiftId) {
+    setBackupShiftIds((prev) => {
+      if (prev.includes(shiftId)) return prev.filter((x) => x !== shiftId);
+      if (prev.length >= 2) return prev;
+      return [...prev, shiftId];
+    });
+  }
+
+  async function handleSubmitShiftRequest(e) {
     e.preventDefault();
     if (!selectedShift) return;
-    setShiftNotice("Đăng ký thành công, Lylia sẽ liên hệ xác nhận lịch học với bạn");
-    setShiftName("");
-    setShiftPhone("");
-    setShiftNote("");
+    setSubmittingShift(true);
+    setShiftNotice("");
+    try {
+      const res = await fetch(`${ADMIN_API_URL}/waitlist`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shift_id: selectedShift.id,
+          day_of_week: selectedShift.dayOfWeek,
+          course_level: shiftCourse,
+          class_type: shiftClassType,
+          desired_sessions: Number(desiredSessions) || 15,
+          backup_shift_ids: backupShiftIds,
+          student_name: shiftName,
+          phone: shiftPhone,
+          note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.item) {
+        setWaitlist((prev) => [data.item, ...prev]);
+        setShiftNotice(
+          shiftClassType === "group"
+            ? `Đã vào danh sách chờ nhóm (${data.item.student_alias}, ${desiredSessions} buổi). Người sau sẽ thấy ca này để ghép lớp.`
+            : "Đã gửi yêu cầu đăng ký, Lylia sẽ liên hệ xác nhận lịch học với bạn."
+        );
+      } else {
+        setShiftNotice("Đã ghi nhận yêu cầu. Lylia sẽ liên hệ xác nhận sớm với bạn.");
+      }
+      setShiftName("");
+      setShiftPhone("");
+      setShiftNote("");
+      setBackupShiftIds([]);
+    } catch {
+      setShiftNotice("Không gửi được yêu cầu. Vui lòng thử lại hoặc nhắn Zalo cho Lylia.");
+    } finally {
+      setSubmittingShift(false);
+    }
+  }
+
+  async function handleUpdateWaitlistStatus(itemId, status) {
+    if (!adminToken) return;
+    const res = await fetch(`${ADMIN_API_URL}/waitlist/${encodeURIComponent(itemId)}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      setWaitlist((prev) => prev.map((w) => (w.id === itemId ? { ...w, status } : w)));
+      setShiftNotice(status === "matched" ? "Đã đánh dấu đã ghép lớp." : "Đã hủy phiếu chờ.");
+    }
   }
 
   async function handleAdminLogin(e) {
@@ -227,14 +317,8 @@ export default function App() {
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({
-          email: adminEmailInput.trim(),
-          password: adminPasswordInput,
-        }),
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email: adminEmailInput.trim(), password: adminPasswordInput }),
       });
       const data = await res.json();
       if (!res.ok || !data?.access_token) {
@@ -248,7 +332,7 @@ export default function App() {
       setAdminPasswordInput("");
       setShowAdminLogin(false);
       setAdminEditMode(true);
-      setShiftNotice("Đã đăng nhập admin. Bạn có thể bấm 'Chỉnh sửa lịch học' để đổi trạng thái ca.");
+      setShiftNotice("Đã đăng nhập admin.");
     } catch {
       setAdminLoginErr("Lỗi kết nối khi đăng nhập admin.");
     } finally {
@@ -268,10 +352,8 @@ export default function App() {
   async function handleSetShiftStatus(shift, nextStatus) {
     if (!isVerifiedAdmin || !adminToken) {
       setShowAdminLogin(true);
-      setShiftNotice("Vui lòng đăng nhập admin để đổi trạng thái ca học.");
       return;
     }
-
     setSavingShiftId(shift.id);
     setShiftNotice("");
     try {
@@ -281,11 +363,7 @@ export default function App() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${adminToken}`,
         },
-        body: JSON.stringify({
-          day_of_week: activeDay,
-          status: nextStatus,
-          updated_at: new Date().toISOString(),
-        }),
+        body: JSON.stringify({ day_of_week: activeDay, status: nextStatus, updated_at: new Date().toISOString() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -298,14 +376,7 @@ export default function App() {
           s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s
         ),
       }));
-      if (selectedShift?.id === shift.id && nextStatus !== "available") {
-        setSelectedShift(null);
-      }
-      setShiftNotice(
-        `Đã cập nhật ${shift.name} (${DAYS.find((d) => d.id === activeDay)?.label}) sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`
-      );
-    } catch {
-      setShiftNotice("Không lưu được lên backend. Vui lòng thử lại.");
+      setShiftNotice(`Đã cập nhật ${shift.name} sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`);
     } finally {
       setSavingShiftId("");
     }
@@ -346,10 +417,11 @@ export default function App() {
   const btnSub = { padding: "11px 18px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontWeight: 600, cursor: "pointer", textDecoration: "none" };
   const inp = { padding: 11, borderRadius: 12, border: `1px solid ${P.border}`, background: P.white, color: P.ink, width: "100%", boxSizing: "border-box" };
 
-  const renderStatusControls = (s) => {
-    const isAvail = s.status === "available";
+  const renderShiftPoolBadge = (shift) => {
+    const queue = waitlistByShift[shift.id] || [];
+    const isAvail = shift.status === "available";
     const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode);
-    const busyRow = savingShiftId === s.id;
+    const busyRow = savingShiftId === shift.id;
 
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -369,47 +441,36 @@ export default function App() {
           {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
         </span>
 
+        {queue.length > 0 && (
+          <span
+            style={{
+              padding: "5px 10px",
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 600,
+              background: P.waitBg,
+              color: P.waitText,
+            }}
+          >
+            👥 Chờ {queue.length}/3
+          </span>
+        )}
+
         {canEdit && (
           <div style={{ display: "inline-flex", gap: 6 }}>
             <button
               type="button"
               disabled={busyRow || isAvail}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleSetShiftStatus(s, "available");
-              }}
-              style={{
-                padding: "5px 10px",
-                borderRadius: 10,
-                border: `1px solid ${P.pink}`,
-                background: isAvail ? P.pastel : P.white,
-                color: P.availText,
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: busyRow || isAvail ? "default" : "pointer",
-                opacity: isAvail ? 0.75 : 1,
-              }}
+              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "available"); }}
+              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.pink}`, background: isAvail ? P.pastel : P.white, color: P.availText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
             >
               Còn trống
             </button>
             <button
               type="button"
               disabled={busyRow || !isAvail}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleSetShiftStatus(s, "booked");
-              }}
-              style={{
-                padding: "5px 10px",
-                borderRadius: 10,
-                border: `1px solid ${P.border}`,
-                background: !isAvail ? P.bookedBg : P.white,
-                color: P.bookedText,
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: busyRow || !isAvail ? "default" : "pointer",
-                opacity: !isAvail ? 0.75 : 1,
-              }}
+              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "booked"); }}
+              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.border}`, background: !isAvail ? P.bookedBg : P.white, color: P.bookedText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
             >
               Đã kín lịch
             </button>
@@ -419,185 +480,237 @@ export default function App() {
     );
   };
 
-  const renderScheduleSection = () => (
-    <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, #FFF3F8 100%)` }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-        <div>
-          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE</span>
-          <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.ink }}>LỊCH HỌC & KHUNG GIỜ CÒN TRỐNG</h2>
-          <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Chọn thời gian phù hợp để bắt đầu hành trình học tiếng Trung cùng Lylia nhé!</p>
-        </div>
+  const renderScheduleSection = () => {
+    const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
+    const otherShiftsSameDay = dayShifts.filter((s) => s.id !== selectedShift?.id && s.status === "available");
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {isVerifiedAdmin ? (
-            <>
-              <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
-                {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
-              </button>
-              <button type="button" onClick={handleAdminLogout} style={{ ...btnSub, fontSize: 12 }}>
-                Thoát admin ({adminEmailLogged || "admin"})
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setShowAdminLogin((v) => !v)} style={{ ...btnSub, fontSize: 12 }}>
-              Đăng nhập admin
-            </button>
-          )}
-        </div>
-      </div>
-
-      {!isVerifiedAdmin && showAdminLogin && (
-        <form onSubmit={handleAdminLogin} style={{ marginTop: 14, padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
-          <strong style={{ fontSize: 14 }}>Đăng nhập tài khoản admin (Supabase Auth)</strong>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
-            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
-            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
+    return (
+      <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, #FFF3F8 100%)` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE</span>
+            <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.ink }}>LỊCH HỌC & GHÉP NHÓM LINH HOẠT</h2>
+            <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Bấm vào ca học để xem danh sách chờ ẩn danh, chọn số buổi mong muốn hoặc xin ghép nhóm.</p>
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Xác nhận"}</button>
-            <button type="button" onClick={() => setShowAdminLogin(false)} style={btnSub}>Đóng</button>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {isVerifiedAdmin ? (
+              <>
+                <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
+                  {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
+                </button>
+                <button type="button" onClick={handleAdminLogout} style={{ ...btnSub, fontSize: 12 }}>
+                  Thoát admin ({adminEmailLogged || "admin"})
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setShowAdminLogin((v) => !v)} style={{ ...btnSub, fontSize: 12 }}>
+                Đăng nhập admin
+              </button>
+            )}
           </div>
-          {adminLoginErr && <div style={{ color: "#A62626", fontSize: 13 }}>{adminLoginErr}</div>}
-        </form>
-      )}
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18, marginBottom: 14 }}>
-        {DAYS.map((d) => {
-          const activeTab = d.id === activeDay;
-          return (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => {
-                setActiveDay(d.id);
-                setSelectedShift(null);
-              }}
-              style={{
-                padding: "8px 14px",
-                borderRadius: 999,
-                border: `1px solid ${activeTab ? P.deep : P.border}`,
-                background: activeTab ? P.deep : P.white,
-                color: activeTab ? P.white : P.ink,
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: "pointer",
-              }}
-            >
-              {d.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {!hasAnyDayOverride && (
-        <div style={{ background: "#EBF4FA", border: `1px solid ${P.blue}`, color: P.ink, borderRadius: 14, padding: "10px 14px", fontSize: 13, marginBottom: 14 }}>
-          Đang hiển thị khung giờ trống chung (5 ca mặc định); quản trị viên cần thiết lập lịch theo ngày cụ thể trước khi xác nhận đăng ký.
         </div>
-      )}
 
-      {!isMobile ? (
-        <div style={{ overflowX: "auto", borderRadius: 16, border: `1px solid ${P.border}`, background: P.white }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-            <thead>
-              <tr style={{ background: P.pastel, color: P.ink, textAlign: "left" }}>
-                <th style={{ padding: "12px 16px" }}>Ca học</th>
-                <th style={{ padding: "12px 16px" }}>Thời gian</th>
-                <th style={{ padding: "12px 16px" }}>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dayShifts.map((s) => {
-                const isAvail = s.status === "available";
-                const isPicked = selectedShift?.id === s.id;
-                return (
-                  <tr
-                    key={s.id}
-                    onClick={() => handlePickShift(s)}
-                    style={{
-                      borderTop: `1px solid ${P.border}`,
-                      cursor: isAvail ? "pointer" : "default",
-                      background: isPicked ? "#FFF0F6" : P.white,
-                    }}
-                  >
-                    <td style={{ padding: "13px 16px", fontWeight: 600 }}>{s.name}</td>
-                    <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
-                    <td style={{ padding: "13px 16px" }}>{renderStatusControls(s)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div style={{ display: "grid", gap: 10 }}>
-          {dayShifts.map((s) => {
-            const isAvail = s.status === "available";
+        {!isVerifiedAdmin && showAdminLogin && (
+          <form onSubmit={handleAdminLogin} style={{ marginTop: 14, padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
+            <strong style={{ fontSize: 14 }}>Đăng nhập tài khoản admin</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+              <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
+              <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Xác nhận"}</button>
+              <button type="button" onClick={() => setShowAdminLogin(false)} style={btnSub}>Đóng</button>
+            </div>
+            {adminLoginErr && <div style={{ color: "#A62626", fontSize: 13 }}>{adminLoginErr}</div>}
+          </form>
+        )}
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18, marginBottom: 14 }}>
+          {DAYS.map((d) => {
+            const activeTab = d.id === activeDay;
             return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => { setActiveDay(d.id); setSelectedShift(null); }}
+                style={{
+                  padding: "8px 14px",
+                  borderRadius: 999,
+                  border: `1px solid ${activeTab ? P.deep : P.border}`,
+                  background: activeTab ? P.deep : P.white,
+                  color: activeTab ? P.white : P.ink,
+                  fontWeight: 600,
+                  fontSize: 13,
+                  cursor: "pointer",
+                }}
+              >
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {!hasAnyDayOverride && (
+          <div style={{ background: "#EBF4FA", border: `1px solid ${P.blue}`, color: P.ink, borderRadius: 14, padding: "10px 14px", fontSize: 13, marginBottom: 14 }}>
+            Đang hiển thị khung giờ trống chung; bạn vẫn có thể bấm vào từng ca để vào danh sách chờ ghép nhóm.
+          </div>
+        )}
+
+        {!isMobile ? (
+          <div style={{ overflowX: "auto", borderRadius: 16, border: `1px solid ${P.border}`, background: P.white }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+              <thead>
+                <tr style={{ background: P.pastel, color: P.ink, textAlign: "left" }}>
+                  <th style={{ padding: "12px 16px" }}>Ca học</th>
+                  <th style={{ padding: "12px 16px" }}>Thời gian</th>
+                  <th style={{ padding: "12px 16px" }}>Trạng thái & Hàng chờ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dayShifts.map((s) => {
+                  const isPicked = selectedShift?.id === s.id;
+                  return (
+                    <tr
+                      key={s.id}
+                      onClick={() => openShiftForm(s)}
+                      style={{ borderTop: `1px solid ${P.border}`, cursor: "pointer", background: isPicked ? "#FFF0F6" : P.white }}
+                    >
+                      <td style={{ padding: "13px 16px", fontWeight: 600 }}>{s.name}</td>
+                      <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
+                      <td style={{ padding: "13px 16px" }}>{renderShiftPoolBadge(s)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {dayShifts.map((s) => (
               <div
                 key={s.id}
-                onClick={() => handlePickShift(s)}
-                style={{
-                  padding: 14,
-                  borderRadius: 16,
-                  border: `1px solid ${isAvail ? P.pink : P.border}`,
-                  background: isAvail ? P.white : "#FAF7F9",
-                  display: "grid",
-                  gap: 8,
-                  cursor: isAvail ? "pointer" : "default",
-                }}
+                onClick={() => openShiftForm(s)}
+                style={{ padding: 14, borderRadius: 16, border: `1px solid ${P.border}`, background: P.white, display: "grid", gap: 8, cursor: "pointer" }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <strong style={{ color: P.ink }}>{s.name}</strong>
                   <span style={{ fontSize: 13, color: P.soft }}>{s.start} – {s.end}</span>
                 </div>
-                {renderStatusControls(s)}
+                {renderShiftPoolBadge(s)}
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 12, fontSize: 13, color: P.soft }}>
-        <span><strong style={{ color: P.availText }}>● Màu hồng:</strong> Còn nhận học viên.</span>
-        <span><strong style={{ color: P.bookedText }}>● Màu xám:</strong> Đã kín lịch.</span>
-      </div>
-
-      {selectedShift && (
-        <form onSubmit={handleSubmitShiftRequest} style={{ marginTop: 18, padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <strong>Đăng ký ca: {DAYS.find((d) => d.id === selectedShift.dayOfWeek)?.label} · {selectedShift.name} ({selectedShift.start} – {selectedShift.end})</strong>
-            <button type="button" onClick={() => setSelectedShift(null)} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
+            ))}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
-            <select value={shiftCourse} onChange={(e) => setShiftCourse(e.target.value)} style={inp}>
-              <option value="HSK1">HSK1</option>
-              <option value="HSK2">HSK2</option>
-              <option value="HSK3">HSK3</option>
-              <option value="HSK4">HSK4</option>
-            </select>
-            <select value={shiftFormat} onChange={(e) => setShiftFormat(e.target.value)} style={inp}>
-              <option value="Online">Online</option>
-              <option value="Trực tiếp">Trực tiếp</option>
-            </select>
-            <select value={shiftClassType} onChange={(e) => setShiftClassType(e.target.value)} style={inp}>
-              <option value="Nhóm 3–5 người">Nhóm 3–5 người</option>
-              <option value="1:1">1:1</option>
-            </select>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10 }}>
-            <input required placeholder="Họ và tên" value={shiftName} onChange={(e) => setShiftName(e.target.value)} style={inp} />
-            <input required type="tel" placeholder="Số điện thoại" value={shiftPhone} onChange={(e) => setShiftPhone(e.target.value)} style={inp} />
-          </div>
-          <input placeholder="Ghi chú (mục tiêu, trình độ...)" value={shiftNote} onChange={(e) => setShiftNote(e.target.value)} style={inp} />
-          <button type="submit" style={btnMain}>Gửi yêu cầu đăng ký ca</button>
-        </form>
-      )}
+        )}
 
-      {shiftNotice && (
-        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
-      )}
-    </section>
-  );
+        {selectedShift && (
+          <div style={{ marginTop: 18, padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <strong>{DAYS.find((d) => d.id === selectedShift.dayOfWeek)?.label} · {selectedShift.name} ({selectedShift.start} – {selectedShift.end})</strong>
+              <button type="button" onClick={() => setSelectedShift(null)} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
+            </div>
+
+            <div style={{ padding: 12, borderRadius: 14, background: "#F7FBFF", border: `1px solid ${P.blue}` }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: P.waitText, marginBottom: 6 }}>
+                Danh sách chờ ẩn danh ({pickedQueue.length} người đang đợi)
+              </div>
+              {pickedQueue.length === 0 ? (
+                <div style={{ fontSize: 13, color: P.soft }}>Chưa có ai chờ ở ca này. Bạn có thể là người mở hàng chờ!</div>
+              ) : (
+                <div style={{ display: "grid", gap: 8 }}>
+                  {pickedQueue.map((w) => (
+                    <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 13, background: P.white, padding: "8px 12px", borderRadius: 10 }}>
+                      <span><b>{w.student_alias}</b> · {w.course_level} · {w.desired_sessions} buổi</span>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button type="button" onClick={() => openShiftForm(selectedShift, w)} style={{ ...btnSub, padding: "5px 10px", fontSize: 12 }}>
+                          Ghép vào nhóm này
+                        </button>
+                        {isVerifiedAdmin && adminToken && (
+                          <button type="button" onClick={() => handleUpdateWaitlistStatus(w.id, "matched")} style={{ ...btnMain, padding: "5px 10px", fontSize: 12 }}>
+                            Đã ghép
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleSubmitShiftRequest} style={{ display: "grid", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+                <select value={shiftCourse} onChange={(e) => setShiftCourse(e.target.value)} style={inp}>
+                  <option value="HSK1">HSK1</option>
+                  <option value="HSK2">HSK2</option>
+                  <option value="HSK3">HSK3</option>
+                  <option value="HSK4">HSK4</option>
+                </select>
+                <select value={shiftClassType} onChange={(e) => setShiftClassType(e.target.value)} style={inp}>
+                  <option value="group">Ghép nhóm (danh sách chờ)</option>
+                  <option value="one">Học 1:1</option>
+                </select>
+                <select value={shiftFormat} onChange={(e) => setShiftFormat(e.target.value)} style={inp}>
+                  <option value="Online">Online</option>
+                  <option value="Trực tiếp">Trực tiếp</option>
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={desiredSessions}
+                  onChange={(e) => setDesiredSessions(e.target.value)}
+                  placeholder="Số buổi mong muốn"
+                  style={inp}
+                />
+              </div>
+
+              {shiftClassType === "group" && otherShiftsSameDay.length > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, color: P.soft, marginBottom: 6 }}>Ca dự phòng cùng ngày (chọn tối đa 2 ca nếu ca chính thiếu người):</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {otherShiftsSameDay.map((alt) => {
+                      const picked = backupShiftIds.includes(alt.id);
+                      return (
+                        <button
+                          key={alt.id}
+                          type="button"
+                          onClick={() => toggleBackupShift(alt.id)}
+                          style={{
+                            padding: "6px 10px",
+                            borderRadius: 999,
+                            border: `1px solid ${picked ? P.deep : P.border}`,
+                            background: picked ? P.pastel : P.white,
+                            color: P.ink,
+                            fontSize: 12,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {picked ? "✓ " : ""}{alt.name} ({alt.start})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10 }}>
+                <input required placeholder="Họ và tên (chỉ admin thấy)" value={shiftName} onChange={(e) => setShiftName(e.target.value)} style={inp} />
+                <input required type="tel" placeholder="Số điện thoại / Zalo (chỉ admin thấy)" value={shiftPhone} onChange={(e) => setShiftPhone(e.target.value)} style={inp} />
+              </div>
+              <input placeholder="Ghi chú (trình độ, mục tiêu...)" value={shiftNote} onChange={(e) => setShiftNote(e.target.value)} style={inp} />
+              <button type="submit" disabled={submittingShift} style={btnMain}>
+                {submittingShift ? "Đang gửi..." : shiftClassType === "group" ? "Vào danh sách chờ ghép nhóm" : "Gửi yêu cầu đăng ký ca"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {shiftNotice && (
+          <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
+        )}
+      </section>
+    );
+  };
 
   return (
     <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
@@ -620,9 +733,9 @@ export default function App() {
           <>
             <section style={{ ...card, textAlign: "center" }}>
               <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
-              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, slide riêng, hỗ trợ online và trực tiếp.</p>
+              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, chọn số buổi linh hoạt, ghép nhóm qua danh sách chờ ẩn danh.</p>
               <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-                <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ca trống</button>
+                <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ghép nhóm</button>
                 <button type="button" onClick={() => go("courses")} style={btnSub}>Khám phá khóa học</button>
               </div>
             </section>
@@ -656,7 +769,20 @@ export default function App() {
 
         {route === "tutor" && (
           <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
+            <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+              {avatarOk && (
+                <img
+                  src="/lylia-avatar.jpg"
+                  alt="Gia sư Lylia"
+                  onError={() => setAvatarOk(false)}
+                  style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }}
+                />
+              )}
+              <div>
+                <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
+                <p style={{ color: P.soft, margin: 0 }}>LYLIA CHINESE · Đồng hành từ HSK1 đến HSK4</p>
+              </div>
+            </div>
             <p style={{ color: P.soft, lineHeight: 1.7 }}>LYLIA CHINESE đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng và kiểm tra sau từng giai đoạn.</p>
           </section>
         )}
@@ -672,7 +798,7 @@ export default function App() {
           <section style={card}>
             <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
             <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
-              <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>
+              <select value={selectedId} onChange={(e) => { setSelectedId(e.target.value); const c = ALL.find((x) => x.id === e.target.value); if (c) setDesiredSessions(c.sessions); }} style={inp}>
                 {ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}
               </select>
               <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
