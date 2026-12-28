@@ -59,6 +59,62 @@ const TRIAL_SLOTS = [
   "Ca 5: 22h00–23h30 PM",
 ];
 
+// state: "open" | "need_group" | "group_full" | "busy"
+const OPEN_SHIFTS = [
+  {
+    slot: "Ca 1: 8h00–9h30 AM",
+    days: "T2 / T4 / T6",
+    format: "Online (Google Meet / Zoom)",
+    state: "open",
+    course: "Mở lớp mới HSK 1–4",
+    groupNote: "Trống 5/5 slot",
+    detail: "Nhận cả 1:1 lẫn ghép nhóm mới",
+  },
+  {
+    slot: "Ca 2: 9h30–11h00 AM",
+    days: "T3 / T5 / CN",
+    format: "Online (Google Meet / Zoom)",
+    state: "need_group",
+    course: "Nhóm HSK 1",
+    groupNote: "Thiếu 2/5 slot nhóm",
+    detail: "Đã có 3 học viên, cần thêm 1–2 bạn",
+  },
+  {
+    slot: "Ca 3: 14h30–16h00 PM",
+    days: "T2 / T4 / T6",
+    format: "Trực tiếp (Hòa Lạc / Hà Nội)",
+    state: "group_full",
+    course: "Nhóm HSK 2",
+    groupNote: "Đã đủ 5/5 slot nhóm",
+    detail: "Ngừng nhận nhóm, chỉ còn 1:1 nếu khớp lịch",
+  },
+  {
+    slot: "Ca 4: 16h00–17h30 PM",
+    days: "T3 / T5 / T7",
+    format: "Trực tiếp / Online",
+    state: "busy",
+    course: "Lịch gia sư cố định",
+    groupNote: "Đang bận / Kín ca",
+    detail: "Chưa nhận thêm học viên mới",
+  },
+  {
+    slot: "Ca 5: 22h00–23h30 PM",
+    days: "Hằng ngày",
+    format: "Online (Google Meet / Zoom)",
+    state: "need_group",
+    course: "Nhóm HSK 1–3",
+    groupNote: "Thiếu 1/5 slot nhóm",
+    detail: "Ưu tiên học viên đi làm / ca tối muộn",
+  },
+];
+
+const SHIFT_META = {
+  open: { label: "Còn trống", bg: "#FCEEF4", color: "#A94A78", border: "#F3C6DC", canPick: true },
+  need_group: { label: "Thiếu slot nhóm", bg: "#F7D9E8", color: "#8F2D5D", border: "#E59EC2", canPick: true },
+  group_full: { label: "Đủ slot nhóm", bg: "#EFE3EA", color: "#6F4E62", border: "#D7BACB", canPick: false },
+  busy: { label: "Bận / Kín lịch", bg: "#E7DCE3", color: "#665563", border: "#CCB8C5", canPick: false },
+};
+
 const DEMO_MATERIALS = [
   {
     id: "m1",
@@ -174,6 +230,7 @@ export default function App() {
   const [note, setNote] = useState("");
   const [trialSlot, setTrialSlot] = useState(TRIAL_SLOTS[0]);
   const [trialFormat, setTrialFormat] = useState("Online (Google Meet / Zoom)");
+  const [shiftFilter, setShiftFilter] = useState("all");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [auth, setAuth] = useState(null);
@@ -212,6 +269,11 @@ export default function App() {
   const zaloUrl = `https://zalo.me/${cleanPhone}?text=${encodeURIComponent(
     `Xin chào LYLIA CHINESE (莉莉中文), tôi là ${name || "học viên"} (${phone || "SĐT"}), quan tâm ${active.label} (${modeLabel}, ${active.sessions} buổi, ${vnd(fee)})${trialText}.`
   )}`;
+
+  const filteredShifts = useMemo(
+    () => (shiftFilter === "all" ? OPEN_SHIFTS : OPEN_SHIFTS.filter((s) => s.state === shiftFilter)),
+    [shiftFilter]
+  );
 
   async function onSubmit(e, kind) {
     e.preventDefault();
@@ -429,9 +491,134 @@ export default function App() {
           </>
         )}
 
-        {(route === "tutor" || route === "method") && (
+        {route === "tutor" && (
+          <>
+            <section style={card}>
+              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
+              <p style={{ color: P.soft, lineHeight: 1.7, margin: 0 }}>
+                Lylia Chinese đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng, luyện phát âm trực tiếp và kiểm tra sau từng giai đoạn.
+              </p>
+            </section>
+
+            <section style={{ ...card, background: "linear-gradient(180deg, #FFF7FB 0%, #FCECF4 100%)", border: `1px solid ${P.pink}` }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+                <div>
+                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: P.deep }}>
+                    Cập nhật sĩ số & lịch dạy
+                  </span>
+                  <h2 style={{ margin: "4px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 24, color: P.ink }}>
+                    Ca học trống
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13, color: P.soft }}>
+                    Phân biệt rõ ca trống, ca thiếu slot ghép nhóm, ca đã đủ nhóm và ca bận.
+                  </p>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {[
+                    ["all", "Tất cả"],
+                    ["open", "Còn trống"],
+                    ["need_group", "Thiếu slot nhóm"],
+                    ["group_full", "Đủ slot nhóm"],
+                    ["busy", "Bận"],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setShiftFilter(key)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 999,
+                        border: `1px solid ${shiftFilter === key ? P.deep : P.pink}`,
+                        background: shiftFilter === key ? P.deep : P.white,
+                        color: shiftFilter === key ? P.white : P.ink,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ overflowX: "auto", borderRadius: 16, border: `1px solid ${P.pink}`, background: P.white }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+                  <thead>
+                    <tr style={{ background: "#FADCEB", color: "#7B2B54", textAlign: "left" }}>
+                      <th style={{ padding: "11px 12px" }}>Ca học</th>
+                      <th style={{ padding: "11px 12px" }}>Lịch</th>
+                      <th style={{ padding: "11px 12px" }}>Lớp / Nhóm</th>
+                      <th style={{ padding: "11px 12px" }}>Trạng thái</th>
+                      <th style={{ padding: "11px 12px" }}>Ghi chú</th>
+                      <th style={{ padding: "11px 12px", textAlign: "right" }}>Đăng ký</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredShifts.map((row) => {
+                      const meta = SHIFT_META[row.state];
+                      return (
+                        <tr key={row.slot} style={{ borderTop: `1px solid ${P.border}`, background: row.state === "busy" ? "#FFFBFD" : P.white }}>
+                          <td style={{ padding: "12px", fontWeight: 600, color: P.ink }}>
+                            {row.slot}
+                            <div style={{ fontSize: 12, fontWeight: 400, color: P.soft }}>{row.format}</div>
+                          </td>
+                          <td style={{ padding: "12px", color: P.ink }}>{row.days}</td>
+                          <td style={{ padding: "12px" }}>
+                            <div style={{ fontWeight: 600, color: P.ink }}>{row.course}</div>
+                            <div style={{ fontSize: 12, color: P.deep }}>{row.groupNote}</div>
+                          </td>
+                          <td style={{ padding: "12px" }}>
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "4px 10px",
+                                borderRadius: 999,
+                                fontSize: 12,
+                                fontWeight: 600,
+                                background: meta.bg,
+                                color: meta.color,
+                                border: `1px solid ${meta.border}`,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {meta.label}
+                            </span>
+                          </td>
+                          <td style={{ padding: "12px", fontSize: 12.5, color: P.soft }}>{row.detail}</td>
+                          <td style={{ padding: "12px", textAlign: "right" }}>
+                            {meta.canPick ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTrialSlot(row.slot);
+                                  setTrialFormat(row.format.startsWith("Trực tiếp") ? "Trực tiếp (Hòa Lạc / Hà Nội)" : "Online (Google Meet / Zoom)");
+                                  if (row.state === "need_group") setMode("group");
+                                  go("trial");
+                                }}
+                                style={{ ...btnMain, padding: "7px 12px", fontSize: 12, borderRadius: 11, whiteSpace: "nowrap" }}
+                              >
+                                Chọn ca này
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: 12, color: P.soft, fontStyle: "italic" }}>
+                                {row.state === "group_full" ? "Đã đủ nhóm" : "Tạm đóng"}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+
+        {route === "method" && (
           <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{route === "tutor" ? "Giới thiệu gia sư" : "Phương pháp học tập"}</h1>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Phương pháp học tập</h1>
             <p style={{ color: P.soft, lineHeight: 1.7 }}>Lylia Chinese đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng, luyện phát âm trực tiếp và kiểm tra sau từng giai đoạn.</p>
           </section>
         )}
