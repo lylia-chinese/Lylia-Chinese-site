@@ -82,19 +82,25 @@ export default function App() {
     setUnlockedLevel(matched || "INVALID");
   }
 
+  const pinkBg = "#FFF5F7";
+  const cardBg = "#FFFFFF";
+  const borderPink = "#F3D5DC";
+  const accentPink = "#B84A62";
+  const inkDark = "#2B1E23";
+
   return (
     <div
       style={{
         minHeight: "100vh",
-        background: "#FAF8F5",
-        color: "#1F1D1A",
+        background: pinkBg,
+        color: inkDark,
         fontFamily: '"Be Vietnam Pro", "Noto Sans SC", sans-serif',
         padding: "32px 16px",
       }}
     >
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
         <header style={{ marginBottom: 24 }}>
-          <div style={{ fontSize: 13, letterSpacing: 1.5, color: "#8C5A2B" }}>
+          <div style={{ fontSize: 13, letterSpacing: 1.5, color: accentPink }}>
             <span style={{ fontFamily: '"Noto Serif SC", serif' }}>莉莉中文</span> · LYLIA CHINESE
           </div>
           <h1
@@ -106,15 +112,15 @@ export default function App() {
           >
             Đăng ký khóa học &amp; học liệu HSK 1–4
           </h1>
-          <p style={{ margin: 0, color: "#5C564E" }}>
+          <p style={{ margin: 0, color: "#6E555E" }}>
             Tính học phí dự kiến, đồng bộ Google Sheets qua Apps Script và mở tài liệu theo mã khóa.
           </p>
         </header>
 
         <section
           style={{
-            background: "#FFFFFF",
-            border: "1px solid #E5DDD7",
+            background: cardBg,
+            border: `1px solid ${borderPink}`,
             borderRadius: 12,
             padding: 20,
             marginBottom: 20,
@@ -127,7 +133,7 @@ export default function App() {
               <select
                 value={selectedLevel}
                 onChange={(e) => setSelectedLevel(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+                style={{ padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
               >
                 {LEVELS.map((lv) => (
                   <option key={lv.id} value={lv.id}>
@@ -145,7 +151,7 @@ export default function App() {
                 max={120}
                 value={sessions}
                 onChange={(e) => setSessions(e.target.value)}
-                style={{ padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+                style={{ padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
               />
             </label>
           </div>
@@ -157,8 +163,8 @@ export default function App() {
 
         <section
           style={{
-            background: "#FFFFFF",
-            border: "1px solid #E5DDD7",
+            background: cardBg,
+            border: `1px solid ${borderPink}`,
             borderRadius: 12,
             padding: 20,
             marginBottom: 20,
@@ -172,7 +178,7 @@ export default function App() {
               placeholder="Họ và tên học viên"
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
-              style={{ padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+              style={{ padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
             />
             <input
               type="tel"
@@ -180,14 +186,14 @@ export default function App() {
               placeholder="Số điện thoại / Zalo"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              style={{ padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+              style={{ padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
             />
             <input
               type="email"
               placeholder="Email (tùy chọn)"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              style={{ padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+              style={{ padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
             />
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
@@ -198,7 +204,7 @@ export default function App() {
                   padding: "10px 16px",
                   borderRadius: 8,
                   border: "none",
-                  background: "#8C5A2B",
+                  background: accentPink,
                   color: "#FFFFFF",
                   cursor: "pointer",
                 }}
@@ -213,8 +219,8 @@ export default function App() {
                 style={{
                   padding: "10px 16px",
                   borderRadius: 8,
-                  border: "1px solid #8C5A2B",
-                  color: "#8C5A2B",
+                  border: `1px solid ${accentPink}`,
+                  color: accentPink,
                   textDecoration: "none",
                 }}
               >
@@ -224,14 +230,14 @@ export default function App() {
           </form>
 
           {statusMsg && (
-            <p style={{ marginTop: 12, marginBottom: 0, color: "#3A352F" }}>{statusMsg}</p>
+            <p style={{ marginTop: 12, marginBottom: 0, color: "#5C4049" }}>{statusMsg}</p>
           )}
         </section>
 
         <section
           style={{
-            background: "#FFFFFF",
-            border: "1px solid #E5DDD7",
+            background: cardBg,
+            border: `1px solid ${borderPink}`,
             borderRadius: 12,
             padding: 20,
           }}
@@ -243,7 +249,7 @@ export default function App() {
               placeholder="Nhập mã (vd: LYLIA-HSK1)"
               value={unlockCode}
               onChange={(e) => setUnlockCode(e.target.value)}
-              style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid #D5CCC4" }}
+              style={{ flex: 1, padding: 10, borderRadius: 8, border: `1px solid ${borderPink}` }}
             />
             <button
               type="submit"
@@ -251,7 +257,7 @@ export default function App() {
                 padding: "10px 16px",
                 borderRadius: 8,
                 border: "none",
-                background: "#1F1D1A",
+                background: inkDark,
                 color: "#FFFFFF",
                 cursor: "pointer",
               }}
