@@ -37,6 +37,19 @@ const COMBO = {
   docs: "Trọn bộ học liệu HSK 1, HSK 2, HSK 3 (70 buổi)",
 };
 
+const DEMO_MATERIALS = [
+  { level: "HSK 1", tag: "Slide mẫu", title: "Bảng Pinyin & 4 thanh điệu cơ bản", desc: "Bản xem thử miễn phí giúp người mới nắm cách ghép âm nhanh." },
+  { level: "HSK 2", tag: "Ngữ pháp", title: "10 cấu trúc giao tiếp đời sống hay dùng", desc: "Tóm tắt ngắn gọn kèm ví dụ phiên âm và nghĩa tiếng Việt." },
+  { level: "HSK 3", tag: "Phiếu viết", title: "Mẫu tập viết chữ Hán theo bộ thủ", desc: "File demo hướng dẫn thứ tự nét cho nhóm từ vựng trọng tâm." },
+  { level: "HSK 4", tag: "Đề luyện tập", title: "Trích đoạn đọc hiểu HSK 4 có giải thích", desc: "Giúp học viên làm quen nhịp độ đề và cách phân tích từ khóa." },
+];
+
+const DEMO_PORTAL_ITEMS = [
+  { week: "Tuần 1", type: "Video bài giảng", title: "Buổi 1: Phát âm chuẩn & quy tắc biến điệu", status: "Đã mở" },
+  { week: "Tuần 2", type: "Bài tập & Chữa bài", title: "Phiếu luyện nghe đọc HSK 1–2 (có đáp án)", status: "Đã mở" },
+  { week: "Tuần 3", type: "Đề kiểm tra", title: "Mini Test đánh giá giữa giai đoạn", status: "Cập nhật theo lớp" },
+];
+
 const ALL = [...COURSES, COMBO];
 const NAV = [
   ["home", "Trang chủ"],
@@ -274,13 +287,42 @@ export default function App() {
             </section>
 
             <section style={card}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Nội dung demo xem thử</h2>
+                <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, background: P.pastel, color: P.ink, fontWeight: 600 }}>Bản xem thử · Đã gắn dấu Lylia</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
+                {DEMO_MATERIALS.map((item) => (
+                  <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 16, padding: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
+                      <strong style={{ color: P.deep }}>{item.level}</strong>
+                      <span style={{ color: P.soft }}>{item.tag}</span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{item.title}</div>
+                    <div style={{ fontSize: 13, color: P.soft, lineHeight: 1.5 }}>{item.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section style={card}>
               <h2 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', fontSize: 22 }}>Mở khóa tài liệu theo mã lớp</h2>
+              <p style={{ color: P.soft, fontSize: 13, marginTop: 0 }}>
+                Nhập mã lớp (bản demo: <b>LYLIA-HSK1</b> .. <b>LYLIA-HSK4</b> hoặc <b>LYLIA-HSK13</b>). Tài liệu thật vẫn được bảo vệ bằng quyền email trên Google Drive.
+              </p>
               <form onSubmit={(e) => { e.preventDefault(); setUnlocked(ALL.find((x) => x.code === unlockCode.trim().toUpperCase()) || "BAD"); }} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <input value={unlockCode} onChange={(e) => setUnlockCode(e.target.value)} placeholder="Mã: LYLIA-HSK1..HSK4 hoặc LYLIA-HSK13" style={{ ...inp, flex: 1, minWidth: 220 }} />
                 <button type="submit" style={btnMain}>Mở khóa</button>
               </form>
               {unlocked === "BAD" && <p style={{ color: "#A62626" }}>Mã không hợp lệ.</p>}
-              {unlocked && unlocked !== "BAD" && <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg }}><b>{unlocked.label}</b>: {unlocked.docs}</div>}
+              {unlocked && unlocked !== "BAD" && (
+                <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg, border: `1px solid ${P.border}` }}>
+                  <b>{unlocked.label}</b>: {unlocked.docs}
+                  <div style={{ fontSize: 12, color: P.soft, marginTop: 4 }}>
+                    Lưu ý: File tải xuống & video riêng được cấp quyền theo Gmail đã đăng ký để hạn chế chia sẻ ngoài lớp.
+                  </div>
+                </div>
+              )}
             </section>
           </>
         )}
@@ -332,9 +374,26 @@ export default function App() {
                 <div style={{ marginBottom: 14 }}>
                   Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}
                 </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10, marginBottom: 16 }}>
+                  {DEMO_PORTAL_ITEMS.map((item) => (
+                    <div key={item.title} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 14, padding: 12 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+                        <strong style={{ color: P.deep }}>{item.week}</strong>
+                        <span style={{ color: P.soft }}>{item.status}</span>
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{item.type}</div>
+                      <div style={{ fontSize: 12, color: P.soft, marginTop: 2 }}>{item.title}</div>
+                    </div>
+                  ))}
+                </div>
+
                 <p style={{ color: P.soft, fontSize: 14, marginTop: 0 }}>
                   Video giảng bài, đề kiểm tra và file ôn tập (cần đăng nhập đúng email được cấp quyền trên Google Drive).
                 </p>
+                <div style={{ fontSize: 12, color: P.deep, background: P.pastel, padding: "8px 12px", borderRadius: 10, marginBottom: 12 }}>
+                  Nội dung thuộc bản quyền Lylia Chinese · Vui lòng không chia sẻ link hoặc phát tán ra ngoài lớp.
+                </div>
                 <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ ...btnSub, padding: "8px 14px", fontSize: 13 }}>
                   Mở trực tiếp trên Google Drive
                 </a>
