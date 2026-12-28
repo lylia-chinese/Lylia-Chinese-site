@@ -3,309 +3,315 @@ import React, { useEffect, useMemo, useState } from "react";
 const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || "";
 const ZALO_PHONE = import.meta.env.VITE_ZALO_PHONE || "0395194601";
 
-const BRAND = {
-  en: "LYLIA CHINESE",
-  zh: "莉莉中文",
-  sub: "CHINESE ACADEMY",
-  sloganZh: "学好中文，遇见更好的自己。",
-  sloganVi: "Học tốt tiếng Trung, gặp gỡ phiên bản tốt hơn của chính mình.",
-};
-
-const PALETTE = {
-  pastelPink: "#F5DCE8",
-  primaryPink: "#EABBD2",
-  deepPink: "#C77F9F",
+const P = {
+  pastel: "#F5DCE8",
+  pink: "#EABBD2",
+  deep: "#C77F9F",
   white: "#FFFFFF",
-  pinkWhite: "#FFF8FB",
-  pastelBlue: "#DCECF5",
+  bg: "#FFF8FB",
+  blue: "#DCECF5",
   ink: "#665563",
-  inkSoft: "#857382",
+  soft: "#857382",
   border: "#F0DCE5",
 };
 
 const COURSES = [
-  {
-    id: "hsk1",
-    code: "HSK1",
-    label: "HSK 1",
-    sessions: 15,
-    groupFee: 1800000,
-    oneOnOneFee: 2450000,
-    summary: "Pinyin, thanh điệu & mẫu câu nền tảng",
-    syllabus: [
-      "Làm quen thanh mẫu, vận mẫu, thanh điệu & biến điệu cơ bản",
-      "Chào hỏi, giới thiệu bản thân, số đếm, thời gian & mua sắm đơn giản",
-      "Luyện nghe – nói phản xạ ngắn & nhận diện chữ Hán cốt lõi",
-    ],
-    accessCode: "LYLIA-HSK1",
-    materials: ["Slide Pinyin & thanh điệu", "Bảng từ vựng HSK 1", "File nghe luyện âm"],
-  },
-  {
-    id: "hsk2",
-    code: "HSK2",
-    label: "HSK 2",
-    sessions: 20,
-    groupFee: 2300000,
-    oneOnOneFee: 3100000,
-    summary: "Mở rộng mẫu câu đời sống & giao tiếp hằng ngày",
-    syllabus: [
-      "Mở rộng cấu trúc câu hỏi, bổ ngữ & trạng từ chỉ mức độ",
-      "Giao tiếp về gia đình, lịch trình, phương tiện di chuyển & sở thích",
-      "Luyện đọc hiểu đoạn ngắn & hội thoại theo chủ đề",
-    ],
-    accessCode: "LYLIA-HSK2",
-    materials: ["Sổ tay ngữ pháp HSK 2", "Bộ nghe đọc theo chủ đề", "Flashcard ôn tập"],
-  },
-  {
-    id: "hsk3",
-    code: "HSK3",
-    label: "HSK 3",
-    sessions: 35,
-    groupFee: 3500000,
-    oneOnOneFee: 4750000,
-    summary: "Tường thuật, học tập, công việc & viết đoạn cơ bản",
-    syllabus: [
-      "Trình bày ý kiến, kể lại trải nghiệm & so sánh trong ngữ cảnh thực tế",
-      "Đọc hiểu bài ngắn & viết đoạn văn mạch lạc",
-      "Kiểm tra định kỳ từng chặng để củng cố từ vựng",
-    ],
-    accessCode: "LYLIA-HSK3",
-    materials: ["Tổng hợp từ vựng HSK 3", "Phiếu luyện viết đoạn", "Đề kiểm tra giai đoạn"],
-  },
-  {
-    id: "hsk4",
-    code: "HSK4",
-    label: "HSK 4",
-    sessions: 45,
-    groupFee: 4500000,
-    oneOnOneFee: 6100000,
-    summary: "Lập luận, đọc hiểu sâu & xử lý tình huống phức tạp",
-    syllabus: [
-      "Phân tích sắc thái từ đồng nghĩa, thành ngữ & cấu trúc nâng cao",
-      "Đọc hiểu bài dài, thảo luận quan điểm & tổng hợp ý chính",
-      "Luyện tốc độ làm bài & rà soát lỗi thường gặp",
-    ],
-    accessCode: "LYLIA-HSK4",
-    materials: ["Ghi chú từ vựng & sắc thái HSK 4", "Ngân hàng bài đọc hiểu", "Bộ đề luyện tập"],
-  },
+  { id: "hsk1", label: "HSK 1", sessions: 15, groupFee: 1800000, oneFee: 2450000, code: "LYLIA-HSK1", sum: "Pinyin, thanh điệu & mẫu câu nền tảng", docs: "Slide Pinyin, từ vựng HSK 1, file nghe" },
+  { id: "hsk2", label: "HSK 2", sessions: 20, groupFee: 2300000, oneFee: 3100000, code: "LYLIA-HSK2", sum: "Mở rộng mẫu câu đời sống & phản xạ", docs: "Sổ tay ngữ pháp, nghe đọc, flashcard" },
+  { id: "hsk3", label: "HSK 3", sessions: 35, groupFee: 3500000, oneFee: 4750000, code: "LYLIA-HSK3", sum: "Tường thuật, học tập & viết đoạn cơ bản", docs: "Từ vựng HSK 3, phiếu viết, đề kiểm tra" },
+  { id: "hsk4", label: "HSK 4", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc", docs: "Ghi chú từ vựng, đọc hiểu, đề luyện tập" },
 ];
 
-const COMBO_HSK1_3 = {
+const COMBO = {
   id: "combo-hsk1-3",
-  code: "HSK1_3",
   label: "Gói HSK 1–3",
   sessions: 70,
   breakdown: "HSK1 15 buổi, HSK2 20 buổi, HSK3 35 buổi",
   groupFee: 5900000,
-  oneOnOneFee: 8000000,
-  groupSavings: 1700000,
-  accessCode: "LYLIA-HSK13",
-  materials: ["Trọn bộ học liệu HSK 1, HSK 2 và HSK 3 theo lộ trình 70 buổi"],
+  oneFee: 8000000,
+  saveGroup: 1700000,
+  code: "LYLIA-HSK13",
+  docs: "Trọn bộ học liệu HSK 1, HSK 2, HSK 3 (70 buổi)",
 };
 
-const ALL_COURSES = [...COURSES, COMBO_HSK1_3];
-
-const NAV_ITEMS = [
-  { route: "home", label: "Trang chủ" },
-  { route: "courses", label: "Khóa học" },
-  { route: "method", label: "Lộ trình học" },
-  { route: "materials", label: "Tài liệu" },
-  { route: "tutor", label: "Giới thiệu" },
-  { route: "register-course", label: "Đăng ký học" },
+const ALL = [...COURSES, COMBO];
+const NAV = [
+  ["home", "Trang chủ"],
+  ["courses", "Khóa học"],
+  ["method", "Lộ trình học"],
+  ["materials", "Tài liệu"],
+  ["tutor", "Giới thiệu"],
+  ["register-course", "Đăng ký học"],
 ];
 
-function formatVnd(amount) {
-  return `${Number(amount).toLocaleString("vi-VN")} VNĐ`;
-}
-
-function parseHashRoute() {
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  if (!raw) return { route: "home", param: "" };
-  const [route, param = ""] = raw.split("/");
+const vnd = (n) => `${Number(n).toLocaleString("vi-VN")} VNĐ`;
+const readHash = () => {
+  const [route = "home", param = ""] = window.location.hash.replace(/^#\/?/, "").split("/");
   return { route: route || "home", param };
-}
-
-function LilyMark({ size = 40 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <rect width="48" height="48" rx="14" fill={PALETTE.pastelPink} />
-      <path
-        d="M24 10C27.5 16.5 29 21.5 24 31C19 21.5 20.5 16.5 24 10Z"
-        fill={PALETTE.white}
-        stroke={PALETTE.deepPink}
-        strokeWidth="1.6"
-      />
-      <path
-        d="M24 31C17 29.5 13 24.5 13 18.5C18.5 19.5 22 23.5 24 31Z"
-        fill={PALETTE.pinkWhite}
-        stroke={PALETTE.deepPink}
-        strokeWidth="1.6"
-      />
-      <path
-        d="M24 31C31 29.5 35 24.5 35 18.5C29.5 19.5 26 23.5 24 31Z"
-        fill={PALETTE.pinkWhite}
-        stroke={PALETTE.deepPink}
-        strokeWidth="1.6"
-      />
-      <path d="M16 36H32" stroke={PALETTE.deepPink} strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function EditorialStudyIllustration() {
-  return (
-    <div
-      style={{
-        background: `linear-gradient(145deg, ${PALETTE.white} 0%, ${PALETTE.pinkWhite} 65%, ${PALETTE.pastelBlue} 100%)`,
-        borderRadius: 24,
-        border: `1px solid ${PALETTE.border}`,
-        padding: 24,
-        display: "grid",
-        gap: 14,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span
-          style={{
-            fontFamily: '"Noto Serif SC", serif',
-            fontSize: 22,
-            color: PALETTE.deepPink,
-            fontWeight: 600,
-          }}
-        >
-          书山有路 · 温故知新
-        </span>
-        <span
-          style={{
-            fontSize: 12,
-            padding: "5px 12px",
-            borderRadius: 999,
-            background: PALETTE.white,
-            color: PALETTE.ink,
-            border: `1px solid ${PALETTE.border}`,
-          }}
-        >
-          HSK 1 – HSK 4
-        </span>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-        {[
-          { zh: "听", vi: "Nghe chuẩn" },
-          { zh: "说", vi: "Nói tự nhiên" },
-          { zh: "读", vi: "Đọc hiểu" },
-        ].map((item) => (
-          <div
-            key={item.zh}
-            style={{
-              background: "rgba(255,255,255,0.88)",
-              borderRadius: 16,
-              padding: "14px 10px",
-              textAlign: "center",
-              border: `1px solid ${PALETTE.border}`,
-            }}
-          >
-            <div
-              style={{
-                fontFamily: '"Noto Sans SC", sans-serif',
-                fontSize: 24,
-                color: PALETTE.deepPink,
-                fontWeight: 600,
-              }}
-            >
-              {item.zh}
-            </div>
-            <div style={{ fontSize: 12, color: PALETTE.inkSoft, marginTop: 4 }}>{item.vi}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+};
 
 export default function App() {
-  const [{ route, param }, setNav] = useState(() => parseHashRoute());
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+  const [{ route, param }, setNav] = useState(readHash);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
-  const [formType, setFormType] = useState("course");
-  const [studentName, setStudentName] = useState("");
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [scheduleNote, setScheduleNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState("");
-
-  const [studentAccount, setStudentAccount] = useState(null);
-  const [loginCode, setLoginCode] = useState("");
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [auth, setAuth] = useState(null);
   const [loginName, setLoginName] = useState("");
-  const [loginError, setLoginError] = useState("");
-
-  const [unlockInput, setUnlockInput] = useState("");
-  const [unlockedCourse, setUnlockedCourse] = useState(null);
+  const [loginCode, setLoginCode] = useState("");
+  const [loginErr, setLoginErr] = useState("");
+  const [unlockCode, setUnlockCode] = useState("");
+  const [unlocked, setUnlocked] = useState(null);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setNav(parseHashRoute());
-      setMobileMenuOpen(false);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    const onHash = () => { setNav(readHash()); setMenuOpen(false); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  function navigate(nextRoute, nextParam = "") {
-    const target = nextParam ? `#/${nextRoute}/${nextParam}` : `#/${nextRoute}`;
-    window.location.hash = target;
-    setNav({ route: nextRoute, param: nextParam });
-    setMobileMenuOpen(false);
+  const go = (r, p = "") => {
+    window.location.hash = p ? `#/${r}/${p}` : `#/${r}`;
+    setNav({ route: r, param: p });
+    setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+  };
 
-  const activeCourse = useMemo(
-    () => ALL_COURSES.find((c) => c.id === selectedId) || COURSES[0],
-    [selectedId]
-  );
+  const active = useMemo(() => ALL.find((x) => x.id === selectedId) || COURSES[0], [selectedId]);
+  const detail = useMemo(() => COURSES.find((x) => x.id === param) || COURSES[0], [param]);
+  const modeLabel = mode === "one" ? "1:1" : "Nhóm 3–5 học viên";
+  const fee = mode === "one" ? active.oneFee : active.groupFee;
+  const cleanPhone = String(ZALO_PHONE).replace(/\D/g, "");
+  const zaloUrl = `https://zalo.me/${cleanPhone}?text=${encodeURIComponent(
+    `Xin chào LYLIA CHINESE (莉莉中文), tôi là ${name || "học viên"} (${phone || "SĐT"}), quan tâm ${active.label} (${modeLabel}, ${active.sessions} buổi, ${vnd(fee)}).`
+  )}`;
 
-  const detailCourse = useMemo(
-    () => COURSES.find((c) => c.id === param) || COURSES[0],
-    [param]
-  );
-
-  const modeLabel = mode === "oneOnOne" ? "1:1" : "Nhóm 3–5 học viên";
-  const currentFee = mode === "oneOnOne" ? activeCourse.oneOnOneFee : activeCourse.groupFee;
-
-  const cleanPhone = useMemo(() => String(ZALO_PHONE).replace(/\D/g, ""), []);
-  const zaloUrl = useMemo(() => {
-    const prefix = formType === "trial" ? "đăng ký học thử" : "đăng ký khóa học";
-    const text = encodeURIComponent(
-      `Xin chào LYLIA CHINESE (莉莉中文), tôi muốn ${prefix}. Họ tên: ${studentName || "học viên"}, SĐT: ${phone || "chưa nhập"}, khóa: ${activeCourse.label} (${modeLabel}, ${activeCourse.sessions} buổi cố định, ${formatVnd(currentFee)}).`
-    );
-    return `https://zalo.me/${cleanPhone}?text=${text}`;
-  }, [cleanPhone, formType, studentName, phone, activeCourse, modeLabel, currentFee]);
-
-  async function submitRegistration(e, type) {
+  async function onSubmit(e, kind) {
     e.preventDefault();
-    setSubmitStatus("");
-    setSubmitting(true);
-
-    const payload = {
-      type,
-      name: studentName.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
-      note: scheduleNote.trim(),
-      courseId: activeCourse.id,
-      level: activeCourse.label,
-      mode: modeLabel,
-      sessions: activeCourse.sessions,
-      totalFee: currentFee,
-      comboBreakdown: activeCourse.id === "combo-hsk1-3" ? COMBO_HSK1_3.breakdown : "",
-      zaloPhone: ZALO_PHONE,
-      createdAt: new Date().toISOString(),
-    };
-
+    setMsg("");
+    setBusy(true);
     try {
       if (APPS_SCRIPT_URL) {
         await fetch(APPS_SCRIPT_URL, {
-          method:
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind, name: name.trim(), phone: phone.trim(), email: email.trim(), note: note.trim(),
+            level: active.label, mode: modeLabel, sessions: active.sessions, totalFee: fee,
+            createdAt: new Date().toISOString(),
+          }),
+        });
+        setMsg(`Đã gửi ${kind === "trial" ? "học thử" : "đăng ký"} ${active.label} (${modeLabel}, ${vnd(fee)}).`);
+      } else {
+        setMsg("Chưa cấu hình VITE_APPS_SCRIPT_URL. Hãy bấm Zalo bên dưới.");
+      }
+    } catch {
+      setMsg("Gửi tự động lỗi, vui lòng bấm Zalo bên dưới.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const card = { background: P.white, border: `1px solid ${P.border}`, borderRadius: 22, padding: 24 };
+  const btnMain = { padding: "12px 20px", borderRadius: 14, border: "none", background: P.deep, color: P.white, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" };
+  const btnSub = { padding: "12px 20px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" };
+  const inp = { padding: 12, borderRadius: 12, border: `1px solid ${P.border}`, background: P.white, color: P.ink };
+
+  return (
+    <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
+      <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.94)", borderBottom: `1px solid ${P.border}` }}>
+        <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
+            <strong style={{ fontFamily: '"Playfair Display", serif', fontSize: 17, color: P.ink }}>LYLIA CHINESE</strong>{" "}
+            <span style={{ fontFamily: '"Noto Serif SC", serif', color: P.deep }}>莉莉中文</span>
+            <div style={{ fontSize: 10, letterSpacing: 1.6, color: P.soft }}>CHINESE ACADEMY</div>
+          </button>
+          <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {NAV.map(([r, l]) => (
+              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
+            ))}
+            <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
+            <button type="button" onClick={() => setMenuOpen((v) => !v)} style={{ ...btnSub, padding: "7px 11px", borderRadius: 10 }}>☰</button>
+          </nav>
+        </div>
+        {menuOpen && (
+          <div style={{ maxWidth: 1040, margin: "0 auto", padding: "0 20px 12px", display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" onClick={() => go("pricing")} style={{ ...btnSub, padding: "6px 12px", fontSize: 13 }}>Bảng học phí</button>
+            <button type="button" onClick={() => go("trial")} style={{ ...btnSub, padding: "6px 12px", fontSize: 13 }}>Đăng ký học thử</button>
+            <button type="button" onClick={() => go("portal")} style={{ ...btnSub, padding: "6px 12px", fontSize: 13 }}>Khu vực học tập</button>
+          </div>
+        )}
+      </header>
+
+      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "36px 20px 64px", display: "grid", gap: 22 }}>
+        {route === "home" && (
+          <>
+            <section style={{ ...card, textAlign: "center" }}>
+              <div style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: P.pastel, fontSize: 13, fontFamily: '"Noto Serif SC", serif' }}>学好中文，遇见更好的自己。</div>
+              <h1 style={{ margin: "14px 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,46px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
+              <p style={{ maxWidth: 660, margin: "0 auto 20px", color: P.soft, lineHeight: 1.65 }}>Từ những bước đầu tiên đến khả năng sử dụng tiếng Trung tự tin trong học tập, công việc và cuộc sống.</p>
+              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                <button type="button" onClick={() => go("courses")} style={btnMain}>Khám phá khóa học</button>
+                <button type="button" onClick={() => go("trial")} style={btnSub}>Đăng ký học thử</button>
+              </div>
+            </section>
+
+            <section style={card}>
+              <h2 style={{ margin: "0 0 10px" }}>Giới thiệu Lylia Chinese</h2>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
+                {["Dạy tiếng Trung từ HSK1 đến HSK4", "Lộ trình học rõ ràng", "Slide & bài giảng thiết kế riêng", "Bài tập & kiểm tra sau giai đoạn", "Hỗ trợ trong & ngoài giờ học", "Online hoặc trực tiếp linh hoạt"].map((t) => (
+                  <div key={t} style={{ background: P.bg, border: `1px solid ${P.border}`, borderRadius: 14, padding: 12, fontSize: 14 }}>✦ {t}</div>
+                ))}
+              </div>
+            </section>
+
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 14 }}>
+              {COURSES.map((c) => (
+                <div key={c.id} style={card}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}><strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong><span style={{ fontSize: 13, color: P.soft }}>{c.sessions} buổi</span></div>
+                  <p style={{ fontSize: 13, color: P.soft }}>{c.sum}</p>
+                  <div style={{ fontSize: 13, marginBottom: 12 }}>Nhóm 3–5: <b>{vnd(c.groupFee)}</b><br />1:1: <b>{vnd(c.oneFee)}</b></div>
+                  <button type="button" onClick={() => go("course", c.id)} style={{ ...btnSub, width: "100%" }}>Chi tiết {c.label}</button>
+                </div>
+              ))}
+            </section>
+
+            <section style={{ ...card, background: P.bg, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+              <div>
+                <strong style={{ color: P.deep, fontSize: 18 }}>{COMBO.label}</strong>
+                <div style={{ fontSize: 14 }}>Tổng {COMBO.sessions} buổi ({COMBO.breakdown}) · Nhóm 3–5: <b>{vnd(COMBO.groupFee)}</b> · 1:1: <b>{vnd(COMBO.oneFee)}</b></div>
+                <div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>Tiết kiệm {vnd(COMBO.saveGroup)} khi đăng ký gói nhóm so với học riêng từng cấp.</div>
+              </div>
+              <button type="button" onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={btnMain}>Đăng ký gói HSK 1–3</button>
+            </section>
+          </>
+        )}
+
+        {route === "courses" && (
+          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+            {COURSES.map((c) => (
+              <div key={c.id} style={card}>
+                <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
+                <div style={{ fontSize: 13, color: P.soft }}>{c.sessions} buổi cố định</div>
+                <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
+                <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {route === "course" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{detail.label} ({detail.sessions} buổi cố định)</h1>
+            <p style={{ color: P.soft }}>{detail.sum}</p>
+            <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
+            <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
+          </section>
+        )}
+
+        {route === "pricing" && (
+          <>
+            <section style={card}>
+              <h1 style={{ margin: "0 0 12px", fontFamily: '"Playfair Display", serif' }}>Bảng học phí</h1>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                  <thead><tr style={{ borderBottom: `1px solid ${P.border}`, textAlign: "left" }}><th style={{ padding: 8 }}>Khóa</th><th style={{ padding: 8 }}>Buổi</th><th style={{ padding: 8 }}>Nhóm 3–5</th><th style={{ padding: 8 }}>1:1</th></tr></thead>
+                  <tbody>
+                    {COURSES.map((c) => <tr key={c.id} style={{ borderBottom: `1px solid ${P.border}` }}><td style={{ padding: 8 }}><b>{c.label}</b></td><td style={{ padding: 8 }}>{c.sessions} buổi</td><td style={{ padding: 8 }}>{vnd(c.groupFee)}</td><td style={{ padding: 8 }}>{vnd(c.oneFee)}</td></tr>)}
+                    <tr><td style={{ padding: 8 }}><b>{COMBO.label}</b><div style={{ fontSize: 12, color: P.soft }}>{COMBO.breakdown}</div></td><td style={{ padding: 8 }}><b>{COMBO.sessions} buổi</b></td><td style={{ padding: 8 }}><b>{vnd(COMBO.groupFee)}</b><div style={{ fontSize: 12, color: P.deep }}>Tiết kiệm {vnd(COMBO.saveGroup)}</div></td><td style={{ padding: 8 }}><b>{vnd(COMBO.oneFee)}</b></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section style={card}>
+              <h2 style={{ margin: "0 0 12px" }}>Bộ tính học phí (số buổi cố định)</h2>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+                <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>
+                  {COURSES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  <option value={COMBO.id}>{COMBO.label}</option>
+                </select>
+                <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
+                  <option value="group">Nhóm 3–5 người</option>
+                  <option value="one">1:1</option>
+                </select>
+                <div style={{ ...inp, background: P.bg, fontWeight: 600 }}>{active.sessions} buổi cố định</div>
+              </div>
+              <div style={{ marginTop: 14, fontSize: 17 }}>Học phí ({modeLabel}): <b style={{ color: P.deep }}>{vnd(fee)}</b></div>
+              {active.id === COMBO.id && <div style={{ fontSize: 13, color: P.soft, marginTop: 4 }}>{COMBO.breakdown} · Tiết kiệm {vnd(COMBO.saveGroup)} (nhóm).</div>}
+            </section>
+          </>
+        )}
+
+        {(route === "tutor" || route === "method") && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{route === "tutor" ? "Giới thiệu gia sư" : "Phương pháp học tập"}</h1>
+            <p style={{ color: P.soft, lineHeight: 1.7 }}>Lylia Chinese đồng hành từ HSK1 đến HSK4 với slide thiết kế riêng, luyện phát âm trực tiếp và kiểm tra sau từng giai đoạn.</p>
+          </section>
+        )}
+
+        {route === "materials" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Tài liệu học tập</h1>
+            <form onSubmit={(e) => { e.preventDefault(); setUnlocked(ALL.find((x) => x.code === unlockCode.trim().toUpperCase()) || "BAD"); }} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <input value={unlockCode} onChange={(e) => setUnlockCode(e.target.value)} placeholder="Mã: LYLIA-HSK1..HSK4 hoặc LYLIA-HSK13" style={{ ...inp, flex: 1, minWidth: 220 }} />
+              <button type="submit" style={btnMain}>Mở khóa</button>
+            </form>
+            {unlocked === "BAD" && <p style={{ color: "#A62626" }}>Mã không hợp lệ.</p>}
+            {unlocked && unlocked !== "BAD" && <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.bg }}><b>{unlocked.label}</b>: {unlocked.docs}</div>}
+          </section>
+        )}
+
+        {(route === "trial" || route === "register-course") && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif' }}>{route === "trial" ? "Đăng ký học thử" : "Đăng ký khóa học"}</h1>
+            <p style={{ color: P.soft }}>{active.label} · {modeLabel} · {active.sessions} buổi · <b style={{ color: P.deep }}>{vnd(fee)}</b></p>
+            <form onSubmit={(e) => onSubmit(e, route === "trial" ? "trial" : "course")} style={{ display: "grid", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+                <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select>
+                <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select>
+              </div>
+              <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
+              <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
+              <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
+              <input placeholder="Ghi chú lịch học" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
+                <a href={zaloUrl} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo ({ZALO_PHONE})</a>
+              </div>
+            </form>
+            {msg && <p style={{ color: P.deep, marginTop: 12 }}>{msg}</p>}
+          </section>
+        )}
+
+        {route === "login" && (
+          <section style={{ ...card, maxWidth: 520 }}>
+            <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const hit = ALL.find((x) => x.code === loginCode.trim().toUpperCase());
+              if (!hit) return setLoginErr("Mã khóa không đúng.");
+              setLoginErr(""); setAuth({ name: loginName.trim() || "Học viên", course: hit }); go("portal");
+            }} style={{ display: "grid", gap: 12 }}>
+              <input placeholder="Họ và tên" value={loginName} onChange={(e) => setLoginName(e.target.value)} style={inp} />
+              <input required placeholder="Mã khóa (vd: LYLIA-HSK1)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
+              <button type="submit" style={btnMain}>Vào khu vực học tập</button>
+            </form>
+            {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
+          </section>
+        )}
+
+        {route === "portal" && (
+          <section style={card}>
+            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Khu vực học tập riêng của học viên</h1>
+            {auth ? <div>Xin chào <b>{auth.name}</b> — {auth.course.label} ({auth.course.sessions} buổi) · Zalo {ZALO_PHONE}</div> : <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
