@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 
 const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || "";
 const ZALO_PHONE = import.meta.env.VITE_ZALO_PHONE || "0395194601";
-const SUPABASE_READY = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || "";
 
 const PUBLIC_DRIVE_ID = "1drTxPwAK7W7prJA7upX5Q4VEP2eC-iyc";
 const PRIVATE_DRIVE_ID = "1Fh3ESfeYyTgVRaEki51w13db4R2Q22Q5";
@@ -60,10 +60,10 @@ function createInitialSchedule() {
 }
 
 const COURSES = [
-  { id: "hsk1", label: "HSK 1", sessions: 15, groupFee: 1800000, oneFee: 2450000, code: "LYLIA-HSK1", sum: "Pinyin, thanh điệu & mẫu câu nền tảng", docs: "Slide Pinyin, từ vựng HSK 1, file nghe" },
-  { id: "hsk2", label: "HSK 2", sessions: 20, groupFee: 2300000, oneFee: 3100000, code: "LYLIA-HSK2", sum: "Mở rộng mẫu câu đời sống & phản xạ", docs: "Sổ tay ngữ pháp, nghe đọc, flashcard" },
-  { id: "hsk3", label: "HSK 3", sessions: 35, groupFee: 3500000, oneFee: 4750000, code: "LYLIA-HSK3", sum: "Tường thuật, học tập & viết đoạn cơ bản", docs: "Từ vựng HSK 3, phiếu viết, đề kiểm tra" },
-  { id: "hsk4", label: "HSK 4", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc", docs: "Ghi chú từ vựng, đọc hiểu, đề luyện tập" },
+  { id: "hsk1", label: "HSK 1", sessions: 15, groupFee: 1800000, oneFee: 2450000, code: "LYLIA-HSK1", sum: "Pinyin, thanh điệu & mẫu câu nền tảng" },
+  { id: "hsk2", label: "HSK 2", sessions: 20, groupFee: 2300000, oneFee: 3100000, code: "LYLIA-HSK2", sum: "Mở rộng mẫu câu đời sống & phản xạ" },
+  { id: "hsk3", label: "HSK 3", sessions: 35, groupFee: 3500000, oneFee: 4750000, code: "LYLIA-HSK3", sum: "Tường thuật, học tập & viết đoạn cơ bản" },
+  { id: "hsk4", label: "HSK 4", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc" },
 ];
 
 const COMBO = {
@@ -75,7 +75,6 @@ const COMBO = {
   oneFee: 8000000,
   saveGroup: 1700000,
   code: "LYLIA-HSK13",
-  docs: "Trọn bộ học liệu HSK 1, HSK 2, HSK 3 (70 buổi)",
 };
 
 const STUDENT_CODES = [
@@ -117,13 +116,12 @@ export default function App() {
   const [shiftPhone, setShiftPhone] = useState("");
   const [shiftNote, setShiftNote] = useState("");
   const [shiftNotice, setShiftNotice] = useState("");
-  const [requests, setRequests] = useState([]);
 
-  const [adminSession] = useState({ isVerifiedAdmin: false });
-  const [adminEditorOpen, setAdminEditorOpen] = useState(false);
-  const [newShiftName, setNewShiftName] = useState("");
-  const [newShiftStart, setNewShiftStart] = useState("18:00");
-  const [newShiftEnd, setNewShiftEnd] = useState("19:30");
+  // Phiên admin thật phải lấy từ backend (không lưu mật khẩu trong frontend)
+  const [adminToken, setAdminToken] = useState("");
+  const [isVerifiedAdmin, setIsVerifiedAdmin] = useState(false);
+  const [adminEditMode, setAdminEditMode] = useState(false);
+  const [savingShiftId, setSavingShiftId] = useState("");
 
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
@@ -145,6 +143,38 @@ export default function App() {
     return () => {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  // Tải lịch công khai từ backend (nếu có cấu hình)
+  useEffect(() => {
+    if (!ADMIN_API_URL) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${ADMIN_API_URL}/shifts`);
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
+        setScheduleByDay((prev) => {
+          const next = { ...prev };
+          for (const row of rows) {
+            const d = Number(row.day_of_week);
+            if (!next[d]) continue;
+            next[d] = next[d].map((s) =>
+              s.id === row.id || (s.name === row.shift_name && s.start === row.start_time)
+                ? { ...s, status: row.status === "available" ? "available" : "booked", hasDayOverride: true }
+                : s
+            );
+          }
+          return next;
+        });
+      } catch {
+        // Giữ lịch mặc định nếu chưa kết nối được
+      }
+    })();
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -170,61 +200,55 @@ export default function App() {
   function handleSubmitShiftRequest(e) {
     e.preventDefault();
     if (!selectedShift) return;
-    setRequests((prev) => [
-      {
-        id: `req-${Date.now()}`,
-        dayLabel: DAYS.find((d) => d.id === selectedShift.dayOfWeek)?.label || "",
-        shiftLabel: `${selectedShift.name} (${selectedShift.start} – ${selectedShift.end})`,
-        course: shiftCourse,
-        format: shiftFormat,
-        classType: shiftClassType,
-        studentName: shiftName.trim(),
-        phone: shiftPhone.trim(),
-        note: shiftNote.trim(),
-        status: "pending",
-      },
-      ...prev,
-    ]);
     setShiftNotice("Đăng ký thành công, Lylia sẽ liên hệ xác nhận lịch học với bạn");
     setShiftName("");
     setShiftPhone("");
     setShiftNote("");
   }
 
-  function guardAdminAction() {
-    if (!SUPABASE_READY || !adminSession.isVerifiedAdmin) {
-      setShiftNotice("Chưa có backend xác thực admin (Supabase + RLS): thao tác sửa/lưu lịch bị chặn.");
-      return false;
+  // Đổi trạng thái qua 2 nút: CHỈ thực hiện khi backend xác thực admin
+  async function handleSetShiftStatus(shift, nextStatus) {
+    if (!ADMIN_API_URL || !isVerifiedAdmin || !adminToken) {
+      setShiftNotice(
+        "Chưa có backend xác thực admin: 2 nút đổi trạng thái bị khóa để tránh người dùng tự sửa trên trình duyệt."
+      );
+      return;
     }
-    return true;
-  }
 
-  function handleToggleShiftStatus(shiftId) {
-    if (!guardAdminAction()) return;
-    setScheduleByDay((prev) => ({
-      ...prev,
-      [activeDay]: (prev[activeDay] || []).map((s) =>
-        s.id === shiftId ? { ...s, status: s.status === "available" ? "booked" : "available", hasDayOverride: true } : s
-      ),
-    }));
-  }
-
-  function handleAddShift(e) {
-    e.preventDefault();
-    if (!guardAdminAction() || !newShiftName.trim()) return;
-    setScheduleByDay((prev) => ({
-      ...prev,
-      [activeDay]: [
-        ...(prev[activeDay] || []),
-        { id: `${activeDay}-${Date.now()}`, name: newShiftName.trim(), start: newShiftStart, end: newShiftEnd, dayOfWeek: activeDay, status: "available", hasDayOverride: true },
-      ],
-    }));
-    setNewShiftName("");
-  }
-
-  function handleReviewRequest(reqId, nextStatus) {
-    if (!guardAdminAction()) return;
-    setRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, status: nextStatus } : r)));
+    setSavingShiftId(shift.id);
+    setShiftNotice("");
+    try {
+      const res = await fetch(`${ADMIN_API_URL}/shifts/${encodeURIComponent(shift.id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          day_of_week: activeDay,
+          status: nextStatus,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
+        setShiftNotice("Backend từ chối cập nhật (kiểm tra quyền admin).");
+        return;
+      }
+      setScheduleByDay((prev) => ({
+        ...prev,
+        [activeDay]: (prev[activeDay] || []).map((s) =>
+          s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s
+        ),
+      }));
+      if (selectedShift?.id === shift.id && nextStatus !== "available") {
+        setSelectedShift(null);
+      }
+      setShiftNotice(`Đã cập nhật ${shift.name} (${DAYS.find((d) => d.id === activeDay)?.label}) sang "${nextStatus === "available" ? "Còn trống" : "Đã kín lịch"}".`);
+    } catch {
+      setShiftNotice("Không lưu được lên backend. Vui lòng thử lại.");
+    } finally {
+      setSavingShiftId("");
+    }
   }
 
   async function onSubmitCourse(e) {
@@ -262,6 +286,79 @@ export default function App() {
   const btnSub = { padding: "11px 18px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontWeight: 600, cursor: "pointer", textDecoration: "none" };
   const inp = { padding: 11, borderRadius: 12, border: `1px solid ${P.border}`, background: P.white, color: P.ink, width: "100%", boxSizing: "border-box" };
 
+  const renderStatusControls = (s) => {
+    const isAvail = s.status === "available";
+    const canEdit = Boolean(ADMIN_API_URL && isVerifiedAdmin && adminToken && adminEditMode);
+    const busyRow = savingShiftId === s.id;
+
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 12px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 600,
+            background: isAvail ? P.availBg : P.bookedBg,
+            color: isAvail ? P.availText : P.bookedText,
+          }}
+        >
+          {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
+        </span>
+
+        {canEdit && (
+          <div style={{ display: "inline-flex", gap: 6 }}>
+            <button
+              type="button"
+              disabled={busyRow || isAvail}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSetShiftStatus(s, "available");
+              }}
+              style={{
+                padding: "5px 10px",
+                borderRadius: 10,
+                border: `1px solid ${P.pink}`,
+                background: isAvail ? P.pastel : P.white,
+                color: P.availText,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: busyRow || isAvail ? "default" : "pointer",
+                opacity: isAvail ? 0.75 : 1,
+              }}
+            >
+              Còn trống
+            </button>
+            <button
+              type="button"
+              disabled={busyRow || !isAvail}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSetShiftStatus(s, "booked");
+              }}
+              style={{
+                padding: "5px 10px",
+                borderRadius: 10,
+                border: `1px solid ${P.border}`,
+                background: !isAvail ? P.bookedBg : P.white,
+                color: P.bookedText,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: busyRow || !isAvail ? "default" : "pointer",
+                opacity: !isAvail ? 0.75 : 1,
+              }}
+            >
+              Đã kín lịch
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderScheduleSection = () => (
     <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, #FFF3F8 100%)` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
@@ -270,9 +367,11 @@ export default function App() {
           <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.ink }}>LỊCH HỌC & KHUNG GIỜ CÒN TRỐNG</h2>
           <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Chọn thời gian phù hợp để bắt đầu hành trình học tiếng Trung cùng Lylia nhé!</p>
         </div>
-        {SUPABASE_READY && adminSession.isVerifiedAdmin && (
-          <button type="button" onClick={() => setAdminEditorOpen((v) => !v)} style={btnSub}>
-            {adminEditorOpen ? "Đóng chỉnh sửa" : "Chỉnh sửa lịch học"}
+
+        {/* Chỉ hiển thị khi backend đã xác thực admin */}
+        {ADMIN_API_URL && isVerifiedAdmin && adminToken && (
+          <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
+            {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
           </button>
         )}
       </div>
@@ -284,8 +383,20 @@ export default function App() {
             <button
               key={d.id}
               type="button"
-              onClick={() => { setActiveDay(d.id); setSelectedShift(null); }}
-              style={{ padding: "8px 14px", borderRadius: 999, border: `1px solid ${activeTab ? P.deep : P.border}`, background: activeTab ? P.deep : P.white, color: activeTab ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+              onClick={() => {
+                setActiveDay(d.id);
+                setSelectedShift(null);
+              }}
+              style={{
+                padding: "8px 14px",
+                borderRadius: 999,
+                border: `1px solid ${activeTab ? P.deep : P.border}`,
+                background: activeTab ? P.deep : P.white,
+                color: activeTab ? P.white : P.ink,
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
             >
               {d.label}
             </button>
@@ -317,15 +428,15 @@ export default function App() {
                   <tr
                     key={s.id}
                     onClick={() => handlePickShift(s)}
-                    style={{ borderTop: `1px solid ${P.border}`, cursor: isAvail ? "pointer" : "default", background: isPicked ? "#FFF0F6" : P.white }}
+                    style={{
+                      borderTop: `1px solid ${P.border}`,
+                      cursor: isAvail ? "pointer" : "default",
+                      background: isPicked ? "#FFF0F6" : P.white,
+                    }}
                   >
                     <td style={{ padding: "13px 16px", fontWeight: 600 }}>{s.name}</td>
                     <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
-                    <td style={{ padding: "13px 16px" }}>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>
-                        {isAvail ? "✓ Còn trống" : "— Đã kín lịch"}
-                      </span>
-                    </td>
+                    <td style={{ padding: "13px 16px" }}>{renderStatusControls(s)}</td>
                   </tr>
                 );
               })}
@@ -337,21 +448,25 @@ export default function App() {
           {dayShifts.map((s) => {
             const isAvail = s.status === "available";
             return (
-              <button
+              <div
                 key={s.id}
-                type="button"
-                disabled={!isAvail}
                 onClick={() => handlePickShift(s)}
-                style={{ textAlign: "left", padding: 14, borderRadius: 16, border: `1px solid ${isAvail ? P.pink : P.border}`, background: isAvail ? P.white : "#FAF7F9", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: isAvail ? "pointer" : "not-allowed" }}
+                style={{
+                  padding: 14,
+                  borderRadius: 16,
+                  border: `1px solid ${isAvail ? P.pink : P.border}`,
+                  background: isAvail ? P.white : "#FAF7F9",
+                  display: "grid",
+                  gap: 8,
+                  cursor: isAvail ? "pointer" : "default",
+                }}
               >
-                <div>
-                  <div style={{ fontWeight: 700, color: P.ink }}>{s.name}</div>
-                  <div style={{ fontSize: 13, color: P.soft }}>{s.start} – {s.end}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ color: P.ink }}>{s.name}</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>{s.start} – {s.end}</span>
                 </div>
-                <span style={{ padding: "5px 11px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>
-                  {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
-                </span>
-              </button>
+                {renderStatusControls(s)}
+              </div>
             );
           })}
         </div>
@@ -395,34 +510,6 @@ export default function App() {
 
       {shiftNotice && (
         <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 14 }}>{shiftNotice}</div>
-      )}
-
-      {SUPABASE_READY && adminSession.isVerifiedAdmin && adminEditorOpen && (
-        <div style={{ marginTop: 18, padding: 16, borderRadius: 16, border: `1px dashed ${P.deep}`, background: P.white, display: "grid", gap: 12 }}>
-          <strong>Quản trị lịch học (đã xác thực quyền admin)</strong>
-          <form onSubmit={handleAddShift} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input placeholder="Tên ca mới" value={newShiftName} onChange={(e) => setNewShiftName(e.target.value)} style={{ ...inp, flex: 1, minWidth: 160 }} />
-            <input type="time" value={newShiftStart} onChange={(e) => setNewShiftStart(e.target.value)} style={{ ...inp, width: 130 }} />
-            <input type="time" value={newShiftEnd} onChange={(e) => setNewShiftEnd(e.target.value)} style={{ ...inp, width: 130 }} />
-            <button type="submit" style={btnMain}>Thêm ca</button>
-          </form>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {dayShifts.map((s) => (
-              <button key={s.id} type="button" onClick={() => handleToggleShiftStatus(s.id)} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>
-                {s.name}: {s.status === "available" ? "Đổi sang Đã kín" : "Đổi sang Còn trống"}
-              </button>
-            ))}
-          </div>
-          {requests.map((r) => (
-            <div key={r.id} style={{ padding: 10, borderRadius: 10, background: P.bg, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
-              <span><b>{r.studentName}</b> ({r.phone}) · {r.dayLabel} {r.shiftLabel} · {r.course} · {r.status}</span>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" onClick={() => handleReviewRequest(r.id, "approved")} style={{ ...btnMain, padding: "5px 10px", fontSize: 12 }}>Xác nhận</button>
-                <button type="button" onClick={() => handleReviewRequest(r.id, "rejected")} style={{ ...btnSub, padding: "5px 10px", fontSize: 12 }}>Từ chối</button>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
     </section>
   );
