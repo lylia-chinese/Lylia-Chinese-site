@@ -51,6 +51,14 @@ const STUDENT_CODES = [
   { code: "LYLIA-HSK13-S01", student: "", courseId: "combo-hsk1-3", mode: "one", status: "active" },
 ];
 
+const TRIAL_SLOTS = [
+  "Ca 1: 8h00–9h30 AM",
+  "Ca 2: 9h30–11h00 AM",
+  "Ca 3: 14h30–16h00 PM",
+  "Ca 4: 16h00–17h30 PM",
+  "Ca 5: 22h00–23h30 PM",
+];
+
 const DEMO_MATERIALS = [
   {
     id: "m1",
@@ -164,7 +172,7 @@ export default function App() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
-  const [trialSlot, setTrialSlot] = useState("19:30–20:30 (T2/T4/T6)");
+  const [trialSlot, setTrialSlot] = useState(TRIAL_SLOTS[0]);
   const [trialFormat, setTrialFormat] = useState("Online (Google Meet / Zoom)");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -526,10 +534,9 @@ export default function App() {
                     <option value="Trực tiếp (Hòa Lạc / Hà Nội)">Hình thức học thử: Trực tiếp</option>
                   </select>
                   <select value={trialSlot} onChange={(e) => setTrialSlot(e.target.value)} style={inp}>
-                    <option value="18:00–19:00 (Trong tuần)">Khung giờ: 18:00–19:00</option>
-                    <option value="19:30–20:30 (T2/T4/T6)">Khung giờ: 19:30–20:30</option>
-                    <option value="20:45–21:45 (T3/T5/CN)">Khung giờ: 20:45–21:45</option>
-                    <option value="Cuối tuần (Thảo lịch qua Zalo)">Khung giờ: Cuối tuần</option>
+                    {TRIAL_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>Khung giờ: {slot}</option>
+                    ))}
                   </select>
                 </div>
               )}
