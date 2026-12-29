@@ -132,6 +132,54 @@ const DEFAULT_SESSIONS_BY_LEVEL = { HSK1: 15, HSK2: 20, HSK3: 35, HSK4: 45 };
 const TRIAL_QUOTA = 5;
 const PLANNER_STORAGE_KEY = "lylia_year_planner_v1";
 const TRIAL_STORAGE_KEY = "lylia_trial_waitlist_v1";
+const TUITION_STORAGE_KEY = "lylia_tuition_ledger_v1";
+
+const SUBJECT_OPTIONS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "Toán 8", "Toán 11"];
+
+const INITIAL_TUITION_RECORDS = [
+  {
+    id: "HV-01",
+    studentName: "Nguyễn Minh Anh",
+    phone: "0912345678",
+    subject: "HSK 3",
+    planType: "two_installments", // lump_sum | two_installments | monthly
+    totalFee: 3500000,
+    paidAmount: 1750000,
+    sessionsDone: 14,
+    sessionsTotal: 35,
+    cycleLabel: "Đợt 1/2 (chờ buổi 15)",
+    note: "Đóng 50% trước học, còn 1.75M đóng ở buổi 15",
+    updatedAt: "29/12/2026",
+  },
+  {
+    id: "HV-02",
+    studentName: "Trần Gia Huy",
+    phone: "0987654321",
+    subject: "Toán 8",
+    planType: "monthly",
+    totalFee: 1600000,
+    paidAmount: 800000,
+    sessionsDone: 4,
+    sessionsTotal: 8,
+    cycleLabel: "Tháng 12/2026",
+    note: "Đóng theo tháng (8 buổi/tháng)",
+    updatedAt: "20/12/2026",
+  },
+  {
+    id: "HV-03",
+    studentName: "Lê Phương Thảo",
+    phone: "0905112233",
+    subject: "Toán 11",
+    planType: "lump_sum",
+    totalFee: 2400000,
+    paidAmount: 2400000,
+    sessionsDone: 6,
+    sessionsTotal: 12,
+    cycleLabel: "Đã đủ 100%",
+    note: "Đóng 1 cục",
+    updatedAt: "15/12/2026",
+  },
+];
 
 const NAV = [
   ["home", "Trang chủ"],
@@ -142,7 +190,7 @@ const NAV = [
   ["register-course", "Đăng ký học"],
 ];
 
-const vnd = (n) => `${Number(n).toLocaleString("vi-VN")} VNĐ`;
+const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")} VNĐ`;
 const readHash = () => {
   const [route = "home", param = ""] = window.location.hash.replace(/^#\/?/, "").split("/");
   return { route: route || "home", param };
@@ -229,6 +277,30 @@ export default function App() {
   const [draftMemo, setDraftMemo] = useState("");
   const [plannerSavedNotice, setPlannerSavedNotice] = useState("");
 
+  // Sổ theo dõi học phí (chỉ admin)
+  const [tuitionRecords, setTuitionRecords] = useState(() => {
+    try {
+      const raw = localStorage.getItem(TUITION_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_TUITION_RECORDS;
+    } catch {
+      return INITIAL_TUITION_RECORDS;
+    }
+  });
+  const [tuitionSubjectFilter, setTuitionSubjectFilter] = useState("ALL");
+  const [tuitionStatusFilter, setTuitionStatusFilter] = useState("ALL"); // ALL | DUE | PAID | PHASE2_ALERT
+  const [tuitionSearch, setTuitionSearch] = useState("");
+  const [tuitionNotice, setTuitionNotice] = useState("");
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentPhone, setNewStudentPhone] = useState("");
+  const [newStudentSubject, setNewStudentSubject] = useState("HSK 1");
+  const [newStudentPlan, setNewStudentPlan] = useState("two_installments");
+  const [newStudentTotalFee, setNewStudentTotalFee] = useState("3500000");
+  const [newStudentPaidFee, setNewStudentPaidFee] = useState("1750000");
+  const [newStudentSessionsTotal, setNewStudentSessionsTotal] = useState("35");
+  const [newStudentCycleLabel, setNewStudentCycleLabel] = useState("Đợt 1/2 (trước học)");
+  const [newStudentNote, setNewStudentNote] = useState("");
+
   const [selectedHubLevel, setSelectedHubLevel] = useState("HSK 1");
 
   const [selectedId, setSelectedId] = useState("hsk1");
@@ -252,6 +324,10 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem(TRIAL_STORAGE_KEY, JSON.stringify(trialWaitlist)); } catch {}
   }, [trialWaitlist]);
+
+  useEffect(() => {
+    try { localStorage.setItem(TUITION_STORAGE_KEY, JSON.stringify(tuitionRecords)); } catch {}
+  }, [tuitionRecords]);
 
   useEffect(() => {
     const onHash = () => setNav(readHash());
@@ -346,6 +422,124 @@ export default function App() {
       return { ...d, date: dt, labelDate: formatShortDate(dt) };
     });
   }, [plannerYear, plannerWeek]);
+
+  const tuitionSummary = useMemo(() => {
+    let totalExpected = 0;
+    let totalPaid = 0;
+    let phase2Alerts = 0;
+    let unpaidCount = 0;
+    for (const r of tuitionRecords) {
+      const expected = Number(r.totalFee || 0);
+      const paid = Number(r.paidAmount || 0);
+      totalExpected += expected;
+      totalPaid += paid;
+      if (paid < expected) unpaidCount += 1;
+      if (r.planType === "two_installments" && paid < expected && Number(r.sessionsDone || 0) >= 14) {
+        phase2Alerts += 1;
+      }
+    }
+    return {
+      totalExpected,
+      totalPaid,
+      totalRemaining: Math.max(0, totalExpected - totalPaid),
+      unpaidCount,
+      phase2Alerts,
+    };
+  }, [tuitionRecords]);
+
+  const filteredTuitionRecords = useMemo(() => {
+    const q = tuitionSearch.trim().toLowerCase();
+    return tuitionRecords.filter((r) => {
+      if (tuitionSubjectFilter !== "ALL" && r.subject !== tuitionSubjectFilter) return false;
+      const remaining = Math.max(0, Number(r.totalFee || 0) - Number(r.paidAmount || 0));
+      if (tuitionStatusFilter === "DUE" && remaining <= 0) return false;
+      if (tuitionStatusFilter === "PAID" && remaining > 0) return false;
+      if (tuitionStatusFilter === "PHASE2_ALERT" && !(r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14)) return false;
+      if (q && !`${r.studentName} ${r.phone} ${r.subject} ${r.note}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [tuitionRecords, tuitionSubjectFilter, tuitionStatusFilter, tuitionSearch]);
+
+  function handleAddTuitionRecord(e) {
+    e.preventDefault();
+    const totalFee = Math.max(0, Number(newStudentTotalFee || 0));
+    const paidAmount = Math.max(0, Number(newStudentPaidFee || 0));
+    const sessionsTotal = Math.max(1, Number(newStudentSessionsTotal || 15));
+    const record = {
+      id: `HV-${Date.now().toString().slice(-5)}`,
+      studentName: newStudentName.trim(),
+      phone: newStudentPhone.trim(),
+      subject: newStudentSubject,
+      planType: newStudentPlan,
+      totalFee,
+      paidAmount,
+      sessionsDone: 0,
+      sessionsTotal,
+      cycleLabel:
+        newStudentCycleLabel.trim() ||
+        (newStudentPlan === "lump_sum"
+          ? paidAmount >= totalFee
+            ? "Đã đủ 100%"
+            : "Chờ đóng 1 cục"
+          : newStudentPlan === "two_installments"
+            ? "Đợt 1/2 (trước học)"
+            : "Tháng hiện tại"),
+      note: newStudentNote.trim(),
+      updatedAt: new Date().toLocaleDateString("vi-VN"),
+    };
+    setTuitionRecords((prev) => [record, ...prev]);
+    setNewStudentName("");
+    setNewStudentPhone("");
+    setNewStudentNote("");
+    setTuitionNotice(`Đã thêm học viên ${record.studentName} (${record.subject}).`);
+  }
+
+  function handleRecordInstallment(id, actionType) {
+    setTuitionRecords((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const total = Number(r.totalFee || 0);
+        const currentPaid = Number(r.paidAmount || 0);
+        if (actionType === "phase1_50") {
+          const nextPaid = Math.max(currentPaid, Math.round(total * 0.5));
+          return { ...r, paidAmount: nextPaid, cycleLabel: "Đã xong đợt 1 (50%)", updatedAt: new Date().toLocaleDateString("vi-VN") };
+        }
+        if (actionType === "full_100") {
+          return { ...r, paidAmount: total, cycleLabel: "Đã đủ 100%", updatedAt: new Date().toLocaleDateString("vi-VN") };
+        }
+        if (actionType === "add_month") {
+          const perMonth = Math.max(400000, Math.round(total / Math.max(1, Math.ceil((r.sessionsTotal || 8) / 8))));
+          const nextPaid = Math.min(total, currentPaid + perMonth);
+          return {
+            ...r,
+            paidAmount: nextPaid,
+            cycleLabel: nextPaid >= total ? "Đã đủ 100%" : "Đã thu thêm 1 tháng",
+            updatedAt: new Date().toLocaleDateString("vi-VN"),
+          };
+        }
+        return r;
+      })
+    );
+    setTuitionNotice("Đã cập nhật đợt nộp học phí.");
+  }
+
+  function handleBumpSession(id) {
+    setTuitionRecords((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const nextDone = Math.min(Number(r.sessionsTotal || 99), Number(r.sessionsDone || 0) + 1);
+        const alertTag = r.planType === "two_installments" && nextDone === 15 && Number(r.paidAmount || 0) < Number(r.totalFee || 0)
+          ? " · CHẠM BUỔI 15 (NHẮC ĐỢT 2)"
+          : "";
+        return { ...r, sessionsDone: nextDone, cycleLabel: `${r.cycleLabel.split(" · ")[0]}${alertTag}`, updatedAt: new Date().toLocaleDateString("vi-VN") };
+      })
+    );
+  }
+
+  function handleDeleteTuitionRecord(id) {
+    setTuitionRecords((prev) => prev.filter((r) => r.id !== id));
+    setTuitionNotice("Đã xóa hồ sơ học phí.");
+  }
 
   function openShiftForm(shift, preset = null) {
     setSelectedShift(shift);
@@ -504,7 +698,7 @@ export default function App() {
     sessionStorage.removeItem("lylia_admin_token");
     sessionStorage.removeItem("lylia_admin_email");
     setAdminToken(""); setAdminEmailLogged(""); setAdminEditMode(false); setLastAdminShiftChange(null); setEditingCellKey("");
-    if (route === "admin-planner") go("home");
+    if (route === "admin-planner" || route === "admin-tuition") go("home");
     setShiftNotice("Đã đăng xuất quyền admin.");
   }
 
@@ -635,46 +829,15 @@ export default function App() {
 
     return (
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <span
-          style={{
-            padding: "5px 12px",
-            borderRadius: 999,
-            fontSize: 13,
-            fontWeight: 600,
-            background: isAvail ? P.availBg : P.bookedBg,
-            color: isAvail ? P.availText : P.bookedText,
-          }}
-        >
+        <span style={{ padding: "5px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>
           {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
         </span>
-        {queue.length > 0 && (
-          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>
-            👥 Chờ {queue.length}/3
-          </span>
-        )}
-        {tQueue.length > 0 && (
-          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>
-            🎓 Học thử {tQueue.length}/{TRIAL_QUOTA}
-          </span>
-        )}
+        {queue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>👥 Chờ {queue.length}/3</span>}
+        {tQueue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>🎓 Học thử {tQueue.length}/{TRIAL_QUOTA}</span>}
         {canEdit && (
           <div style={{ display: "inline-flex", gap: 6 }}>
-            <button
-              type="button"
-              disabled={busyRow || isAvail}
-              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "available"); }}
-              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.pink}`, background: isAvail ? P.pastel : P.white, color: P.availText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
-            >
-              Còn trống
-            </button>
-            <button
-              type="button"
-              disabled={busyRow || !isAvail}
-              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "booked"); }}
-              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.border}`, background: !isAvail ? P.bookedBg : P.white, color: P.bookedText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
-            >
-              Đã kín lịch
-            </button>
+            <button type="button" disabled={busyRow || isAvail} onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "available"); }} style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.pink}`, background: isAvail ? P.pastel : P.white, color: P.availText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Còn trống</button>
+            <button type="button" disabled={busyRow || !isAvail} onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "booked"); }} style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.border}`, background: !isAvail ? P.bookedBg : P.white, color: P.bookedText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Đã kín lịch</button>
           </div>
         )}
       </div>
@@ -697,7 +860,8 @@ export default function App() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {isVerifiedAdmin ? (
               <>
-                <button type="button" onClick={() => go("admin-planner")} style={btnMain}>Sổ lịch Admin</button>
+                <button type="button" onClick={() => go("admin-tuition")} style={btnMain}>Học phí</button>
+                <button type="button" onClick={() => go("admin-planner")} style={btnSub}>Sổ lịch Admin</button>
                 <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>{adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}</button>
                 <button type="button" onClick={handleAdminLogout} style={{ ...btnSub, fontSize: 12 }}>Thoát admin</button>
               </>
@@ -759,19 +923,7 @@ export default function App() {
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {dayShifts.map((s) => (
-              <div
-                key={s.id}
-                onClick={() => openShiftForm(s)}
-                style={{
-                  padding: 14,
-                  borderRadius: 16,
-                  border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`,
-                  background: selectedShift?.id === s.id ? "#FFF0F6" : P.white,
-                  display: "grid",
-                  gap: 8,
-                  cursor: "pointer",
-                }}
-              >
+              <div key={s.id} onClick={() => openShiftForm(s)} style={{ padding: 14, borderRadius: 16, border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`, background: selectedShift?.id === s.id ? "#FFF0F6" : P.white, display: "grid", gap: 8, cursor: "pointer" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <strong>{s.name}</strong>
                   <span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span>
@@ -841,9 +993,7 @@ export default function App() {
       if (!editingCellKey) return null;
       for (const d of DAYS) {
         for (const s of BASE_SHIFTS) {
-          if (makePlannerKey(plannerYear, plannerWeek, d.id, s.id) === editingCellKey) {
-            return { day: d, shift: s };
-          }
+          if (makePlannerKey(plannerYear, plannerWeek, d.id, s.id) === editingCellKey) return { day: d, shift: s };
         }
       }
       return null;
@@ -853,26 +1003,15 @@ export default function App() {
       <section style={{ ...card, background: "linear-gradient(180deg, #FFFDF9 0%, #FFF4F8 100%)", display: "grid", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>
-              SỔ LỊCH 52 TUẦN
-            </span>
-            <h1 style={{ margin: "8px 0 2px", fontFamily: '"Playfair Display", serif', fontSize: 26 }}>
-              Bảng lịch học viên theo tuần
-            </h1>
-            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>
-              Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate}) · Bấm ô để ghi ai học buổi nào.
-            </p>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>SỔ LỊCH 52 TUẦN</span>
+            <h1 style={{ margin: "8px 0 2px", fontFamily: '"Playfair Display", serif', fontSize: 26 }}>Bảng lịch học viên theo tuần</h1>
+            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate}) · Bấm ô để ghi ai học buổi nào.</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button type="button" onClick={() => go("admin-tuition")} style={btnSub}>Sang trang Học phí</button>
             <button type="button" onClick={() => shiftPlannerWeek(-1)} style={btnSub}>← Tuần trước</button>
-            <select
-              value={plannerWeek}
-              onChange={(e) => { setPlannerWeek(Number(e.target.value)); setEditingCellKey(""); setPlannerSavedNotice(""); }}
-              style={{ ...inp, width: "auto", padding: "9px 12px", fontWeight: 600 }}
-            >
-              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
-                <option key={w} value={w}>Tuần {w}</option>
-              ))}
+            <select value={plannerWeek} onChange={(e) => { setPlannerWeek(Number(e.target.value)); setEditingCellKey(""); setPlannerSavedNotice(""); }} style={{ ...inp, width: "auto", padding: "9px 12px", fontWeight: 600 }}>
+              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Tuần {w}</option>)}
             </select>
             <button type="button" onClick={() => shiftPlannerWeek(1)} style={btnMain}>Lật tuần sau →</button>
           </div>
@@ -882,9 +1021,7 @@ export default function App() {
           <table style={{ width: "100%", minWidth: 860, borderCollapse: "collapse", fontSize: 12.5 }}>
             <thead>
               <tr style={{ background: P.pastel }}>
-                <th style={{ padding: "12px 12px", textAlign: "left", position: "sticky", left: 0, background: P.pastel, zIndex: 2, borderRight: `1px solid ${P.pink}`, width: 135 }}>
-                  Ca / Giờ
-                </th>
+                <th style={{ padding: "12px 12px", textAlign: "left", position: "sticky", left: 0, background: P.pastel, zIndex: 2, borderRight: `1px solid ${P.pink}`, width: 135 }}>Ca / Giờ</th>
                 {weekDates.map((d) => (
                   <th key={d.id} style={{ padding: "10px 10px", textAlign: "left", borderRight: `1px solid ${P.border}`, minWidth: 112 }}>
                     <div style={{ fontWeight: 700, color: P.ink }}>{d.label}</div>
@@ -906,33 +1043,13 @@ export default function App() {
                     const isSelected = editingCellKey === key;
                     const hasContent = Boolean(entry.students || entry.memo);
                     return (
-                      <td
-                        key={key}
-                        onClick={() => startEditPlannerCell(d.id, baseShift)}
-                        style={{
-                          padding: "8px 9px",
-                          borderRight: `1px solid ${P.border}`,
-                          verticalAlign: "top",
-                          cursor: "pointer",
-                          background: isSelected ? "#FFEAF3" : hasContent ? "#FFFDF8" : P.white,
-                          outline: isSelected ? `2px solid ${P.deep}` : "none",
-                          outlineOffset: -2,
-                        }}
-                      >
+                      <td key={key} onClick={() => startEditPlannerCell(d.id, baseShift)} style={{ padding: "8px 9px", borderRight: `1px solid ${P.border}`, verticalAlign: "top", cursor: "pointer", background: isSelected ? "#FFEAF3" : hasContent ? "#FFFDF8" : P.white, outline: isSelected ? `2px solid ${P.deep}` : "none", outlineOffset: -2 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: hasContent ? P.pastel : "#F5F2F4", color: hasContent ? P.availText : P.soft }}>
-                            {entry.level || "HSK1"}
-                          </span>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: hasContent ? P.pastel : "#F5F2F4", color: hasContent ? P.availText : P.soft }}>{entry.level || "HSK1"}</span>
                           <span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span>
                         </div>
-                        <div style={{ fontWeight: 600, color: hasContent ? P.ink : "#B4A6B1", lineHeight: 1.35, minHeight: 28 }}>
-                          {entry.students || "+ Ghi học viên"}
-                        </div>
-                        {entry.memo && (
-                          <div style={{ fontSize: 11, color: P.soft, marginTop: 3, lineHeight: 1.3, wordBreak: "break-word" }}>
-                            {entry.memo}
-                          </div>
-                        )}
+                        <div style={{ fontWeight: 600, color: hasContent ? P.ink : "#B4A6B1", lineHeight: 1.35, minHeight: 28 }}>{entry.students || "+ Ghi học viên"}</div>
+                        {entry.memo && <div style={{ fontSize: 11, color: P.soft, marginTop: 3, lineHeight: 1.3, wordBreak: "break-word" }}>{entry.memo}</div>}
                       </td>
                     );
                   })}
@@ -945,15 +1062,13 @@ export default function App() {
         {activeEditMeta && (
           <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.deep}`, display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <strong>
-                Sửa ô: Tuần {plannerWeek}/{plannerYear} · {activeEditMeta.day.label} ({weekDates.find((x) => x.id === activeEditMeta.day.id)?.labelDate}) · {activeEditMeta.shift.name} ({activeEditMeta.shift.start}–{activeEditMeta.shift.end})
-              </strong>
+              <strong>Sửa ô: Tuần {plannerWeek}/{plannerYear} · {activeEditMeta.day.label} ({weekDates.find((x) => x.id === activeEditMeta.day.id)?.labelDate}) · {activeEditMeta.shift.name} ({activeEditMeta.shift.start}–{activeEditMeta.shift.end})</strong>
               <button type="button" onClick={() => setEditingCellKey("")} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
             </div>
-            <input placeholder="Ai học buổi này? (VD: Lan, Minh - nhóm HSK2)" value={draftStudents} onChange={(e) => setDraftStudents(e.target.value)} style={inp} />
+            <input placeholder="Ai học buổi này? (VD: Lan, Minh - nhóm HSK2 / Toán 8)" value={draftStudents} onChange={(e) => setDraftStudents(e.target.value)} style={inp} />
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
               <select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}>
-                <option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option>
+                <option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option><option value="Toán 8">Toán 8</option><option value="Toán 11">Toán 11</option>
               </select>
               <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}>
                 <option value="Đang học">Đang học</option><option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option><option value="Trống ca">Trống ca</option>
@@ -962,27 +1077,163 @@ export default function App() {
             <input placeholder="Ghi chú bài học / học phí / nhắc lịch" value={draftMemo} onChange={(e) => setDraftMemo(e.target.value)} style={inp} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" onClick={() => savePlannerCell(activeEditMeta.day.id, activeEditMeta.shift)} style={btnMain}>Lưu ô</button>
-              <button
-                type="button"
-                onClick={() => {
-                  const key = makePlannerKey(plannerYear, plannerWeek, activeEditMeta.day.id, activeEditMeta.shift.id);
-                  setPlannerNotes((prev) => {
-                    const next = { ...prev };
-                    delete next[key];
-                    return next;
-                  });
-                  setEditingCellKey("");
-                  setPlannerSavedNotice("Đã xóa ghi chú ô này.");
-                }}
-                style={btnSub}
-              >
-                Xóa ô
-              </button>
+              <button type="button" onClick={() => { const key = makePlannerKey(plannerYear, plannerWeek, activeEditMeta.day.id, activeEditMeta.shift.id); setPlannerNotes((prev) => { const next = { ...prev }; delete next[key]; return next; }); setEditingCellKey(""); setPlannerSavedNotice("Đã xóa ghi chú ô này."); }} style={btnSub}>Xóa ô</button>
             </div>
           </div>
         )}
-
         {plannerSavedNotice && <div style={{ padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 13 }}>{plannerSavedNotice}</div>}
+      </section>
+    );
+  };
+
+  const renderAdminTuitionPage = () => {
+    if (!isVerifiedAdmin) {
+      return (
+        <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}>
+          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Sổ theo dõi học phí (Chỉ Admin)</h1>
+          <form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}>
+            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
+            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
+            <button type="submit" disabled={adminLoggingIn} style={btnMain}>Đăng nhập admin</button>
+          </form>
+        </section>
+      );
+    }
+
+    return (
+      <section style={{ ...card, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF5F9 100%)", display: "grid", gap: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>CHỈ ADMIN · HSK 1–4, TOÁN 8 & TOÁN 11</span>
+            <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28 }}>Tổng hợp tình trạng nộp học phí</h1>
+            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>
+              Hỗ trợ đóng 1 cục, chia 2 đợt (50% trước học – 50% khi chạm buổi 15) và đóng theo tháng.
+            </p>
+          </div>
+          <button type="button" onClick={() => go("admin-planner")} style={btnSub}>Mở sổ lịch 52 tuần</button>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}>
+            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>ĐÃ THU</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: P.availText, marginTop: 4 }}>{vnd(tuitionSummary.totalPaid)}</div>
+          </div>
+          <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}>
+            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>CÒN NỢ</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#A62626", marginTop: 4 }}>{vnd(tuitionSummary.totalRemaining)}</div>
+          </div>
+          <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}>
+            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>HV CÒN NỢ</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: P.ink, marginTop: 4 }}>{tuitionSummary.unpaidCount} HV</div>
+          </div>
+          <div style={{ padding: 14, borderRadius: 16, background: "#FFF3D6", border: "1px solid #F2D69A" }}>
+            <div style={{ fontSize: 11, color: "#8A5A00", fontWeight: 700 }}>CẢNH BÁO ĐỢT 2 (BUỔI ≥14)</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#8A5A00", marginTop: 4 }}>{tuitionSummary.phase2Alerts} HV</div>
+          </div>
+        </div>
+
+        <form onSubmit={handleAddTuitionRecord} style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
+          <strong style={{ fontSize: 14 }}>+ Thêm học viên vào sổ học phí</strong>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}>
+            <input required placeholder="Họ tên học viên" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} style={inp} />
+            <input placeholder="SĐT / Zalo" value={newStudentPhone} onChange={(e) => setNewStudentPhone(e.target.value)} style={inp} />
+            <select value={newStudentSubject} onChange={(e) => setNewStudentSubject(e.target.value)} style={inp}>
+              {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <select value={newStudentPlan} onChange={(e) => setNewStudentPlan(e.target.value)} style={inp}>
+              <option value="two_installments">Chia 2 đợt (50% - 50%)</option>
+              <option value="lump_sum">Đóng 1 cục (100%)</option>
+              <option value="monthly">Theo tháng (1 tháng/lần)</option>
+            </select>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
+            <input type="number" min="0" step="10000" required placeholder="Tổng học phí" value={newStudentTotalFee} onChange={(e) => setNewStudentTotalFee(e.target.value)} style={inp} />
+            <input type="number" min="0" step="10000" required placeholder="Đã đóng" value={newStudentPaidFee} onChange={(e) => setNewStudentPaidFee(e.target.value)} style={inp} />
+            <input type="number" min="1" required placeholder="Tổng số buổi" value={newStudentSessionsTotal} onChange={(e) => setNewStudentSessionsTotal(e.target.value)} style={inp} />
+            <input placeholder="Đợt hiện tại (VD: Đợt 1/2)" value={newStudentCycleLabel} onChange={(e) => setNewStudentCycleLabel(e.target.value)} style={inp} />
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <input placeholder="Ghi chú (VD: buổi 15 nhắc đóng nốt 50%)" value={newStudentNote} onChange={(e) => setNewStudentNote(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
+            <button type="submit" style={btnMain}>Lưu học viên</button>
+          </div>
+        </form>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input placeholder="Tìm tên, SĐT, ghi chú..." value={tuitionSearch} onChange={(e) => setTuitionSearch(e.target.value)} style={{ ...inp, width: 220 }} />
+          <select value={tuitionSubjectFilter} onChange={(e) => setTuitionSubjectFilter(e.target.value)} style={{ ...inp, width: "auto" }}>
+            <option value="ALL">Tất cả môn</option>
+            {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select value={tuitionStatusFilter} onChange={(e) => setTuitionStatusFilter(e.target.value)} style={{ ...inp, width: "auto" }}>
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="DUE">Còn nợ</option>
+            <option value="PHASE2_ALERT">Sắp/đã chạm buổi 15 (chờ đợt 2)</option>
+            <option value="PAID">Đã đóng đủ</option>
+          </select>
+        </div>
+
+        <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.border}`, background: P.white }}>
+          <table style={{ width: "100%", minWidth: 880, borderCollapse: "collapse", fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: P.pastel, textAlign: "left" }}>
+                <th style={{ padding: "12px 12px" }}>Học viên</th>
+                <th style={{ padding: "12px 12px" }}>Môn</th>
+                <th style={{ padding: "12px 12px" }}>Hình thức</th>
+                <th style={{ padding: "12px 12px" }}>Buổi</th>
+                <th style={{ padding: "12px 12px" }}>Đã đóng / Tổng</th>
+                <th style={{ padding: "12px 12px" }}>Còn thiếu</th>
+                <th style={{ padding: "12px 12px" }}>Thao tác nhanh</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTuitionRecords.map((r) => {
+                const remaining = Math.max(0, Number(r.totalFee || 0) - Number(r.paidAmount || 0));
+                const isPhase2Alert = r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14;
+                const planLabel = r.planType === "lump_sum" ? "1 cục" : r.planType === "two_installments" ? "2 đợt (50/50)" : "Theo tháng";
+                return (
+                  <tr key={r.id} style={{ borderTop: `1px solid ${P.border}`, background: isPhase2Alert ? "#FFF9EB" : P.white }}>
+                    <td style={{ padding: "11px 12px" }}>
+                      <div style={{ fontWeight: 700 }}>{r.studentName}</div>
+                      <div style={{ fontSize: 11, color: P.soft }}>{r.phone || "—"} · {r.cycleLabel}</div>
+                      {r.note && <div style={{ fontSize: 11, color: P.deep }}>{r.note}</div>}
+                    </td>
+                    <td style={{ padding: "11px 12px", fontWeight: 600 }}>{r.subject}</td>
+                    <td style={{ padding: "11px 12px" }}>{planLabel}</td>
+                    <td style={{ padding: "11px 12px" }}>
+                      <div><b>{r.sessionsDone}</b>/{r.sessionsTotal} buổi</div>
+                      <button type="button" onClick={() => handleBumpSession(r.id)} style={{ marginTop: 4, padding: "3px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, fontSize: 11, cursor: "pointer" }}>+1 buổi</button>
+                    </td>
+                    <td style={{ padding: "11px 12px" }}>
+                      <div style={{ fontWeight: 600, color: P.availText }}>{vnd(r.paidAmount)}</div>
+                      <div style={{ fontSize: 11, color: P.soft }}>/ {vnd(r.totalFee)}</div>
+                    </td>
+                    <td style={{ padding: "11px 12px", fontWeight: 700, color: remaining > 0 ? "#A62626" : "#2E7D32" }}>
+                      {remaining > 0 ? vnd(remaining) : "Đã đủ"}
+                    </td>
+                    <td style={{ padding: "11px 12px" }}>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {r.planType === "two_installments" && remaining > 0 && Number(r.paidAmount || 0) < Number(r.totalFee || 0) * 0.5 && (
+                          <button type="button" onClick={() => handleRecordInstallment(r.id, "phase1_50")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.pastel, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đợt 1 (50%)</button>
+                        )}
+                        {r.planType === "monthly" && remaining > 0 && (
+                          <button type="button" onClick={() => handleRecordInstallment(r.id, "add_month")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.blue}`, background: P.waitBg, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>+1 tháng</button>
+                        )}
+                        {remaining > 0 && (
+                          <button type="button" onClick={() => handleRecordInstallment(r.id, "full_100")} style={{ padding: "5px 8px", borderRadius: 8, border: "none", background: P.deep, color: P.white, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đủ 100%</button>
+                        )}
+                        <button type="button" onClick={() => handleDeleteTuitionRecord(r.id)} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.soft, fontSize: 11, cursor: "pointer" }}>Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredTuitionRecords.length === 0 && (
+                <tr><td colSpan={7} style={{ padding: 18, textAlign: "center", color: P.soft }}>Chưa có học viên khớp bộ lọc.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {tuitionNotice && <div style={{ padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 13 }}>{tuitionNotice}</div>}
       </section>
     );
   };
@@ -998,7 +1249,12 @@ export default function App() {
             {NAV.map(([r, l]) => (
               <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
             ))}
-            {isVerifiedAdmin && <button type="button" onClick={() => go("admin-planner")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: "#FFF0F6", color: P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Sổ lịch Admin</button>}
+            {isVerifiedAdmin && (
+              <>
+                <button type="button" onClick={() => go("admin-tuition")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-tuition" ? P.deep : "#FFF0F6", color: route === "admin-tuition" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Học phí</button>
+                <button type="button" onClick={() => go("admin-planner")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-planner" ? P.deep : "#FFF0F6", color: route === "admin-planner" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Sổ lịch Admin</button>
+              </>
+            )}
             <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
           </nav>
         </div>
@@ -1020,6 +1276,7 @@ export default function App() {
 
         {route === "schedule" && renderScheduleSection()}
         {route === "admin-planner" && renderAdminPlannerPage()}
+        {route === "admin-tuition" && renderAdminTuitionPage()}
 
         {route === "courses" && (
           <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
@@ -1065,29 +1322,11 @@ export default function App() {
               </div>
               <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a>
             </div>
-
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {HSK_HUBS.map((h) => (
-                <button
-                  key={h.level}
-                  type="button"
-                  onClick={() => setSelectedHubLevel(h.level)}
-                  style={{
-                    padding: "8px 16px",
-                    borderRadius: 999,
-                    border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`,
-                    background: selectedHubLevel === h.level ? P.deep : P.white,
-                    color: selectedHubLevel === h.level ? P.white : P.ink,
-                    fontWeight: 600,
-                    fontSize: 13,
-                    cursor: "pointer",
-                  }}
-                >
-                  {h.level}
-                </button>
+                <button key={h.level} type="button" onClick={() => setSelectedHubLevel(h.level)} style={{ padding: "8px 16px", borderRadius: 999, border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`, background: selectedHubLevel === h.level ? P.deep : P.white, color: selectedHubLevel === h.level ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{h.level}</button>
               ))}
             </div>
-
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
               <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span>
@@ -1105,11 +1344,8 @@ export default function App() {
                 <span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span>
               </div>
             </div>
-
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}>
-              <div style={{ fontSize: 13, color: P.soft }}>
-                Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a>
-              </div>
+              <div style={{ fontSize: 13, color: P.soft }}>Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a></div>
               <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a>
             </div>
           </section>
@@ -1176,21 +1412,15 @@ export default function App() {
                 <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
                 {auth && <p style={{ margin: "4px 0 0" }}>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}
               </div>
-              {auth && (
-                <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
-              )}
+              {auth && <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>}
             </div>
             {auth ? (
-              <div style={{ display: "grid", gap: 12 }}>
-                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 8 }}>
-                  <strong>Học liệu & Bài tập riêng cho {auth.course.label}</strong>
-                  <span style={{ fontSize: 13, color: P.soft }}>
-                    Bấm <b>Mở Notion bài tập</b> để xem trọn vẹn trang học viên ở tab sáng, hoặc mở thư mục Drive riêng bên dưới.
-                  </span>
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                    <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
-                    <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
-                  </div>
+              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 8 }}>
+                <strong>Học liệu & Bài tập riêng cho {auth.course.label}</strong>
+                <span style={{ fontSize: 13, color: P.soft }}>Bấm <b>Mở Notion bài tập</b> để xem trọn vẹn trang học viên ở tab sáng, hoặc mở thư mục Drive riêng bên dưới.</span>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                  <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
+                  <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
                 </div>
               </div>
             ) : (
