@@ -98,6 +98,10 @@ const DEFAULT_SESSIONS_BY_LEVEL = {
   HSK4: 45,
 };
 
+const TRIAL_QUOTA = 5;
+const PLANNER_STORAGE_KEY = "lylia_year_planner_v1";
+const TRIAL_STORAGE_KEY = "lylia_trial_waitlist_v1";
+
 const NAV = [
   ["home", "Trang chủ"],
   ["courses", "Khóa học"],
@@ -112,6 +116,26 @@ const readHash = () => {
   const [route = "home", param = ""] = window.location.hash.replace(/^#\/?/, "").split("/");
   return { route: route || "home", param };
 };
+
+function getISOWeekNumber(dateObj) {
+  const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function getMondayOfWeek(year, week) {
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  const monday = new Date(jan4);
+  monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1) + (week - 1) * 7);
+  return new Date(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate());
+}
+
+function formatShortDate(d) {
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export default function App() {
   const [{ route, param }, setNav] = useState(readHash);
@@ -132,6 +156,15 @@ export default function App() {
   const [lastAdminShiftChange, setLastAdminShiftChange] = useState(null);
 
   const [waitlist, setWaitlist] = useState([]);
+  const [trialWaitlist, setTrialWaitlist] = useState(() => {
+    try {
+      const raw = localStorage.getItem(TRIAL_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("lylia_admin_token") || "");
   const [adminEmailLogged, setAdminEmailLogged] = useState(() => sessionStorage.getItem("lylia_admin_email") || "");
@@ -146,6 +179,27 @@ export default function App() {
 
   const isVerifiedAdmin = Boolean(adminToken);
 
+  // Sổ lịch ghi chú theo tuần trong năm (chỉ admin dùng)
+  const nowDate = useMemo(() => new Date(), []);
+  const [plannerYear, setPlannerYear] = useState(() => nowDate.getFullYear());
+  const [plannerWeek, setPlannerWeek] = useState(() => Math.min(52, Math.max(1, getISOWeekNumber(nowDate))));
+  const [plannerDay, setPlannerDay] = useState(1);
+  const [plannerNotes, setPlannerNotes] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PLANNER_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+  const [editingCellKey, setEditingCellKey] = useState("");
+  const [draftStudents, setDraftStudents] = useState("");
+  const [draftLevel, setDraftLevel] = useState("HSK1");
+  const [draftStatus, setDraftStatus] = useState("Đang học");
+  const [draftMemo, setDraftMemo] = useState("");
+  const [plannerSavedNotice, setPlannerSavedNotice] = useState("");
+
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
   const [selectedCourseShiftIds, setSelectedCourseShiftIds] = useState([]);
@@ -159,6 +213,18 @@ export default function App() {
   const [auth, setAuth] = useState(null);
   const [loginCode, setLoginCode] = useState("");
   const [loginErr, setLoginErr] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(plannerNotes));
+    } catch {}
+  }, [plannerNotes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRIAL_STORAGE_KEY, JSON.stringify(trialWaitlist));
+    } catch {}
+  }, [trialWaitlist]);
 
   useEffect(() => {
     const onHash = () => setNav(readHash());
@@ -237,6 +303,25 @@ export default function App() {
     return map;
   }, [waitlist]);
 
+  const trialByShift = useMemo(() => {
+    const map = {};
+    for (const item of trialWaitlist) {
+      if (item.status === "scheduled") continue;
+      if (!map[item.shift_id]) map[item.shift_id] = [];
+      map[item.shift_id].push(item);
+    }
+    return map;
+  }, [trialWaitlist]);
+
+  const weekDates = useMemo(() => {
+    const monday = getMondayOfWeek(plannerYear, plannerWeek);
+    return DAYS.map((d, idx) => {
+      const dt = new Date(monday);
+      dt.setDate(monday.getDate() + idx);
+      return { ...d, date: dt, labelDate: formatShortDate(dt) };
+    });
+  }, [plannerYear, plannerWeek]);
+
   function openShiftForm(shift, preset = null) {
     setSelectedShift(shift);
     setShiftNotice("");
@@ -294,6 +379,66 @@ export default function App() {
     setSubmittingShift(true);
     setShiftNotice("");
     const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
+
+    if (shiftClassType === "trial") {
+      const existing = trialByShift[selectedShift.id] || [];
+      if (existing.length >= TRIAL_QUOTA) {
+        setShiftNotice(`Ca ${selectedShift.name} đã đủ ${TRIAL_QUOTA}/${TRIAL_QUOTA} học viên chờ học thử, Lylia sẽ mở buổi sớm.`);
+        setSubmittingShift(false);
+        return;
+      }
+      const newTrial = {
+        id: `TRIAL-${Date.now().toString().slice(-6)}`,
+        shift_id: selectedShift.id,
+        day_of_week: selectedShift.dayOfWeek,
+        course_level: shiftCourse,
+        student_name: shiftName.trim(),
+        phone: shiftPhone.trim(),
+        note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}`,
+        status: "waiting",
+        created_at: new Date().toISOString(),
+      };
+      const updated = [...existing, newTrial];
+      setTrialWaitlist((prev) => [newTrial, ...prev]);
+
+      if (APPS_SCRIPT_URL) {
+        try {
+          await fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderType: "Chờ học thử",
+              name: newTrial.student_name,
+              phone: newTrial.phone,
+              levelDetail: `Học thử ${updated.length}/${TRIAL_QUOTA} · ${shiftCourse}`,
+              goal: newTrial.note,
+              level: shiftCourse,
+              format: shiftFormat,
+              mode: "trial",
+              modeLabel: `Học thử (${updated.length}/${TRIAL_QUOTA})`,
+              shiftSlot: `${DAYS.find((d) => d.id === selectedShift.dayOfWeek)?.label || ""} ${selectedShift.name} (${selectedShift.start}–${selectedShift.end})`,
+              totalFee: 0,
+              orderCode: newTrial.id,
+              note: newTrial.note,
+            }),
+          });
+        } catch {}
+      }
+
+      setShiftNotice(
+        updated.length >= TRIAL_QUOTA
+          ? `Ca ${selectedShift.name} đã đủ ${TRIAL_QUOTA}/${TRIAL_QUOTA} học viên — sẵn sàng mở 1 buổi học thử!`
+          : `Đã vào danh sách chờ học thử (${updated.length}/${TRIAL_QUOTA} học viên) cho ca ${selectedShift.name}.`
+      );
+      setShiftName("");
+      setShiftPhone("");
+      setShiftNote("");
+      setBackupShiftIds([]);
+      setSubmittingShift(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${ADMIN_API_URL}/waitlist`, {
         method: "POST",
@@ -330,6 +475,13 @@ export default function App() {
     } finally {
       setSubmittingShift(false);
     }
+  }
+
+  function handleMarkTrialScheduled(shiftId) {
+    setTrialWaitlist((prev) =>
+      prev.map((item) => (item.shift_id === shiftId && item.status !== "scheduled" ? { ...item, status: "scheduled" } : item))
+    );
+    setShiftNotice("Đã ghi nhận mở 1 buổi học thử và reset hàng chờ học thử của ca này.");
   }
 
   async function handleUpdateWaitlistStatus(itemId, status) {
@@ -389,6 +541,8 @@ export default function App() {
     setAdminEmailLogged("");
     setAdminEditMode(false);
     setLastAdminShiftChange(null);
+    setEditingCellKey("");
+    if (route === "admin-planner") go("home");
     setShiftNotice("Đã đăng xuất quyền admin.");
   }
 
@@ -446,6 +600,53 @@ export default function App() {
       snap.previousStatus,
       { isUndo: true }
     );
+  }
+
+  function makePlannerKey(year, week, dayId, baseShiftId) {
+    return `${year}-W${String(week).padStart(2, "0")}-D${dayId}-${baseShiftId}`;
+  }
+
+  function startEditPlannerCell(dayId, baseShift) {
+    const key = makePlannerKey(plannerYear, plannerWeek, dayId, baseShift.id);
+    const existing = plannerNotes[key] || {};
+    setEditingCellKey(key);
+    setDraftStudents(existing.students || "");
+    setDraftLevel(existing.level || "HSK1");
+    setDraftStatus(existing.status || "Đang học");
+    setDraftMemo(existing.memo || "");
+    setPlannerSavedNotice("");
+  }
+
+  function savePlannerCell(dayId, baseShift) {
+    const key = makePlannerKey(plannerYear, plannerWeek, dayId, baseShift.id);
+    setPlannerNotes((prev) => ({
+      ...prev,
+      [key]: {
+        students: draftStudents.trim(),
+        level: draftLevel,
+        status: draftStatus,
+        memo: draftMemo.trim(),
+        updatedAt: new Date().toLocaleString("vi-VN"),
+      },
+    }));
+    setEditingCellKey("");
+    setPlannerSavedNotice(`Đã lưu ghi chú Tuần ${plannerWeek}/${plannerYear} · ${DAYS.find((d) => d.id === dayId)?.label} · ${baseShift.name}.`);
+  }
+
+  function shiftPlannerWeek(delta) {
+    let nextWeek = plannerWeek + delta;
+    let nextYear = plannerYear;
+    if (nextWeek > 52) {
+      nextWeek = 1;
+      nextYear += 1;
+    } else if (nextWeek < 1) {
+      nextWeek = 52;
+      nextYear -= 1;
+    }
+    setPlannerYear(nextYear);
+    setPlannerWeek(nextWeek);
+    setEditingCellKey("");
+    setPlannerSavedNotice("");
   }
 
   async function onSubmitCourse(e) {
@@ -527,6 +728,7 @@ export default function App() {
 
   const renderShiftPoolBadge = (shift) => {
     const queue = waitlistByShift[shift.id] || [];
+    const trialQueue = trialByShift[shift.id] || [];
     const isAvail = shift.status === "available";
     const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode);
     const busyRow = savingShiftId === shift.id;
@@ -550,17 +752,14 @@ export default function App() {
         </span>
 
         {queue.length > 0 && (
-          <span
-            style={{
-              padding: "5px 10px",
-              borderRadius: 999,
-              fontSize: 12,
-              fontWeight: 600,
-              background: P.waitBg,
-              color: P.waitText,
-            }}
-          >
+          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>
             👥 Chờ {queue.length}/3
+          </span>
+        )}
+
+        {trialQueue.length > 0 && (
+          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>
+            🎓 Học thử {trialQueue.length}/{TRIAL_QUOTA}
           </span>
         )}
 
@@ -590,6 +789,7 @@ export default function App() {
 
   const renderScheduleSection = () => {
     const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
+    const pickedTrialQueue = selectedShift ? trialByShift[selectedShift.id] || [] : [];
     const otherShiftsSameDay = dayShifts.filter((s) => s.id !== selectedShift?.id && s.status === "available");
     const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
 
@@ -599,12 +799,15 @@ export default function App() {
           <div>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE</span>
             <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.ink }}>LỊCH HỌC & GHÉP NHÓM LINH HOẠT</h2>
-            <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Bấm vào ca học để xem danh sách chờ ẩn danh hoặc xin ghép nhóm theo số buổi mặc định của khóa.</p>
+            <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Bấm vào ca học để ghép nhóm, vào danh sách chờ học thử (đủ 5 người mở 1 buổi) hoặc xem hàng chờ.</p>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {isVerifiedAdmin ? (
               <>
+                <button type="button" onClick={() => go("admin-planner")} style={btnMain}>
+                  Sổ lịch Admin
+                </button>
                 <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>
                   {adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}
                 </button>
@@ -662,7 +865,7 @@ export default function App() {
 
         {!hasAnyDayOverride && (
           <div style={{ background: "#EBF4FA", border: `1px solid ${P.blue}`, color: P.ink, borderRadius: 14, padding: "10px 14px", fontSize: 13, marginBottom: 14 }}>
-            Đang hiển thị khung giờ trống chung; bạn vẫn có thể bấm vào từng ca để vào danh sách chờ ghép nhóm.
+            Đang hiển thị khung giờ trống chung; bạn vẫn có thể bấm vào từng ca để ghép nhóm hoặc chờ học thử.
           </div>
         )}
 
@@ -714,37 +917,77 @@ export default function App() {
 
         {selectedShift && (
           <div style={{ marginTop: 18, padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <strong>{DAYS.find((d) => d.id === selectedShift.dayOfWeek)?.label} · {selectedShift.name} ({selectedShift.start} – {selectedShift.end})</strong>
-              <button type="button" onClick={() => setSelectedShift(null)} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => setShiftClassType("group")}
+                  style={{ padding: "6px 12px", borderRadius: 999, border: `1px solid ${shiftClassType === "group" ? P.deep : P.border}`, background: shiftClassType === "group" ? P.pastel : P.white, color: P.ink, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                >
+                  Ghép nhóm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShiftClassType("trial")}
+                  style={{ padding: "6px 12px", borderRadius: 999, border: `1px solid ${shiftClassType === "trial" ? "#8A5A00" : P.border}`, background: shiftClassType === "trial" ? "#FFF1D6" : P.white, color: "#6E4700", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                >
+                  Chờ học thử ({pickedTrialQueue.length}/{TRIAL_QUOTA})
+                </button>
+                <button type="button" onClick={() => setSelectedShift(null)} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
+              </div>
             </div>
 
-            <div style={{ padding: 12, borderRadius: 14, background: "#F7FBFF", border: `1px solid ${P.blue}` }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: P.waitText, marginBottom: 6 }}>
-                Danh sách chờ ẩn danh ({pickedQueue.length} người đang đợi)
-              </div>
-              {pickedQueue.length === 0 ? (
-                <div style={{ fontSize: 13, color: P.soft }}>Chưa có ai chờ ở ca này. Bạn có thể là người mở hàng chờ!</div>
-              ) : (
-                <div style={{ display: "grid", gap: 8 }}>
-                  {pickedQueue.map((w) => (
-                    <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 13, background: P.white, padding: "8px 12px", borderRadius: 10 }}>
-                      <span><b>{w.student_alias}</b> · {w.course_level} · {DEFAULT_SESSIONS_BY_LEVEL[w.course_level] || w.desired_sessions || 15} buổi</span>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button type="button" onClick={() => openShiftForm(selectedShift, w)} style={{ ...btnSub, padding: "5px 10px", fontSize: 12 }}>
-                          Ghép vào nhóm này
-                        </button>
-                        {isVerifiedAdmin && adminToken && (
-                          <button type="button" onClick={() => handleUpdateWaitlistStatus(w.id, "matched")} style={{ ...btnMain, padding: "5px 10px", fontSize: 12 }}>
-                            Đã ghép
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+            {shiftClassType === "trial" ? (
+              <div style={{ padding: 12, borderRadius: 14, background: "#FFF9EC", border: "1px solid #F2D69A", display: "grid", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "#7A4E00" }}>
+                    Danh sách chờ học thử: {pickedTrialQueue.length}/{TRIAL_QUOTA} học viên (đủ 5 người mở 1 buổi)
+                  </div>
+                  {isVerifiedAdmin && adminToken && pickedTrialQueue.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkTrialScheduled(selectedShift.id)}
+                      style={{ ...btnMain, padding: "5px 12px", fontSize: 12, background: "#8A5A00" }}
+                    >
+                      Đã mở buổi học thử (reset)
+                    </button>
+                  )}
                 </div>
-              )}
-            </div>
+                <div style={{ fontSize: 12, color: P.soft }}>
+                  {pickedTrialQueue.length >= TRIAL_QUOTA
+                    ? "Đã đủ 5 học viên! Lylia có thể mở 1 buổi học thử cho ca này."
+                    : `Còn thiếu ${TRIAL_QUOTA - pickedTrialQueue.length} học viên nữa để mở buổi học thử.`}
+                </div>
+              </div>
+            ) : (
+              <div style={{ padding: 12, borderRadius: 14, background: "#F7FBFF", border: `1px solid ${P.blue}` }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: P.waitText, marginBottom: 6 }}>
+                  Danh sách chờ ẩn danh ({pickedQueue.length} người đang đợi)
+                </div>
+                {pickedQueue.length === 0 ? (
+                  <div style={{ fontSize: 13, color: P.soft }}>Chưa có ai chờ ở ca này. Bạn có thể là người mở hàng chờ!</div>
+                ) : (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {pickedQueue.map((w) => (
+                      <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 13, background: P.white, padding: "8px 12px", borderRadius: 10 }}>
+                        <span><b>{w.student_alias}</b> · {w.course_level} · {DEFAULT_SESSIONS_BY_LEVEL[w.course_level] || w.desired_sessions || 15} buổi</span>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button type="button" onClick={() => openShiftForm(selectedShift, w)} style={{ ...btnSub, padding: "5px 10px", fontSize: 12 }}>
+                            Ghép vào nhóm này
+                          </button>
+                          {isVerifiedAdmin && adminToken && (
+                            <button type="button" onClick={() => handleUpdateWaitlistStatus(w.id, "matched")} style={{ ...btnMain, padding: "5px 10px", fontSize: 12 }}>
+                              Đã ghép
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <form onSubmit={handleSubmitShiftRequest} style={{ display: "grid", gap: 12 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
@@ -756,6 +999,7 @@ export default function App() {
                 </select>
                 <select value={shiftClassType} onChange={(e) => setShiftClassType(e.target.value)} style={inp}>
                   <option value="group">Ghép nhóm (danh sách chờ)</option>
+                  <option value="trial">Chờ học thử (5 người mở 1 buổi)</option>
                   <option value="one">Học 1:1</option>
                 </select>
                 <select value={shiftFormat} onChange={(e) => setShiftFormat(e.target.value)} style={inp}>
@@ -763,7 +1007,7 @@ export default function App() {
                   <option value="Trực tiếp">Trực tiếp</option>
                 </select>
                 <div style={{ ...inp, background: "#FAF5F8", color: P.soft, display: "flex", alignItems: "center" }}>
-                  Mặc định: {fixedSessions} buổi
+                  {shiftClassType === "trial" ? `Học thử: ${pickedTrialQueue.length}/${TRIAL_QUOTA} người` : `Mặc định: ${fixedSessions} buổi`}
                 </div>
               </div>
 
@@ -802,7 +1046,13 @@ export default function App() {
               </div>
               <input placeholder="Ghi chú (trình độ, mục tiêu...)" value={shiftNote} onChange={(e) => setShiftNote(e.target.value)} style={inp} />
               <button type="submit" disabled={submittingShift} style={btnMain}>
-                {submittingShift ? "Đang gửi..." : shiftClassType === "group" ? "Vào danh sách chờ ghép nhóm" : "Gửi yêu cầu đăng ký ca"}
+                {submittingShift
+                  ? "Đang gửi..."
+                  : shiftClassType === "trial"
+                    ? `Vào danh sách chờ học thử (${pickedTrialQueue.length}/${TRIAL_QUOTA})`
+                    : shiftClassType === "group"
+                      ? "Vào danh sách chờ ghép nhóm"
+                      : "Gửi yêu cầu đăng ký ca"}
               </button>
             </form>
           </div>
@@ -827,6 +1077,163 @@ export default function App() {
     );
   };
 
+  const renderAdminPlannerPage = () => {
+    if (!isVerifiedAdmin) {
+      return (
+        <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}>
+          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Sổ lịch theo dõi (Chỉ Admin)</h1>
+          <p style={{ margin: 0, color: P.soft, fontSize: 14 }}>Trang này chỉ dành cho admin quản lý danh sách học viên, trình độ và ghi chú từng ca theo tuần.</p>
+          <form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}>
+            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
+            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
+            <button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Đăng nhập admin"}</button>
+          </form>
+          {adminLoginErr && <div style={{ color: "#A62626", fontSize: 13 }}>{adminLoginErr}</div>}
+        </section>
+      );
+    }
+
+    const activeWeekDayInfo = weekDates.find((d) => d.id === plannerDay) || weekDates[0];
+
+    return (
+      <section style={{ ...card, background: "linear-gradient(180deg, #FFFDF9 0%, #FFF4F8 100%)", display: "grid", gap: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", borderBottom: `1px dashed ${P.pink}`, paddingBottom: 14 }}>
+          <div>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>ADMIN PLANNER · 52 TUẦN</span>
+            <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26 }}>SỔ LỊCH GHI CHÚ TRONG NĂM</h1>
+            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Lật từng tuần như cuốn sổ tay — bấm <b>Chỉnh sửa</b> ngay trên từng ca để ghi ai đang học, trình độ nào.</p>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" onClick={() => shiftPlannerWeek(-1)} style={btnSub}>← Tuần trước</button>
+            <div style={{ padding: "9px 14px", borderRadius: 14, background: P.white, border: `1px solid ${P.pink}`, fontWeight: 700, fontSize: 13 }}>
+              Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate})
+            </div>
+            <button type="button" onClick={() => shiftPlannerWeek(1)} style={btnMain}>Lật tuần sau →</button>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {weekDates.map((d) => {
+            const isSel = d.id === plannerDay;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => { setPlannerDay(d.id); setEditingCellKey(""); }}
+                style={{
+                  padding: "7px 13px",
+                  borderRadius: 999,
+                  border: `1px solid ${isSel ? P.deep : P.border}`,
+                  background: isSel ? P.deep : P.white,
+                  color: isSel ? P.white : P.ink,
+                  fontWeight: 600,
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                {d.label} ({d.labelDate})
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "grid", gap: 12 }}>
+          {BASE_SHIFTS.map((baseShift) => {
+            const key = makePlannerKey(plannerYear, plannerWeek, plannerDay, baseShift.id);
+            const entry = plannerNotes[key] || {};
+            const isEditing = editingCellKey === key;
+            const liveShiftId = `${plannerDay}-${baseShift.id}`;
+            const trialCount = (trialByShift[liveShiftId] || []).length;
+
+            return (
+              <div key={key} style={{ padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${isEditing ? P.deep : P.border}`, display: "grid", gap: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: 15 }}>{activeWeekDayInfo?.label} · {baseShift.name}</strong>
+                    <span style={{ fontSize: 12, color: P.soft }}>{baseShift.start}–{baseShift.end}</span>
+                    {entry.level && (
+                      <span style={{ padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: P.pastel, color: P.availText }}>
+                        {entry.level}
+                      </span>
+                    )}
+                    {entry.status && (
+                      <span style={{ padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, background: P.waitBg, color: P.waitText }}>
+                        {entry.status}
+                      </span>
+                    )}
+                    {trialCount > 0 && (
+                      <span style={{ padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>
+                        Chờ học thử: {trialCount}/{TRIAL_QUOTA}
+                      </span>
+                    )}
+                  </div>
+                  {!isEditing ? (
+                    <button type="button" onClick={() => startEditPlannerCell(plannerDay, baseShift)} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>
+                      Chỉnh sửa
+                    </button>
+                  ) : (
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button type="button" onClick={() => savePlannerCell(plannerDay, baseShift)} style={{ ...btnMain, padding: "6px 12px", fontSize: 12 }}>
+                        Lưu trang
+                      </button>
+                      <button type="button" onClick={() => setEditingCellKey("")} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>
+                        Hủy
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {!isEditing ? (
+                  <div style={{ fontSize: 13, color: entry.students || entry.memo ? P.ink : P.soft, lineHeight: 1.6 }}>
+                    <div><b>Học viên:</b> {entry.students || "Chưa ghi"}</div>
+                    {entry.memo && <div><b>Ghi chú:</b> {entry.memo}</div>}
+                    {entry.updatedAt && <div style={{ fontSize: 11, color: P.soft, marginTop: 4 }}>Cập nhật: {entry.updatedAt}</div>}
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gap: 10 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}>
+                      <input
+                        placeholder="Danh sách học viên (vd: Lan, Minh, HSK1-N02)"
+                        value={draftStudents}
+                        onChange={(e) => setDraftStudents(e.target.value)}
+                        style={inp}
+                      />
+                      <select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}>
+                        <option value="HSK1">HSK1</option>
+                        <option value="HSK2">HSK2</option>
+                        <option value="HSK3">HSK3</option>
+                        <option value="HSK4">HSK4</option>
+                        <option value="Học thử">Học thử</option>
+                      </select>
+                      <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}>
+                        <option value="Đang học">Đang học</option>
+                        <option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option>
+                        <option value="Trống ca">Trống ca</option>
+                        <option value="Nghỉ / Đổi lịch">Nghỉ / Đổi lịch</option>
+                      </select>
+                    </div>
+                    <input
+                      placeholder="Ghi chú buổi học / bài đang dạy / học phí..."
+                      value={draftMemo}
+                      onChange={(e) => setDraftMemo(e.target.value)}
+                      style={inp}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {plannerSavedNotice && (
+          <div style={{ padding: 12, borderRadius: 12, background: P.pastel, color: P.ink, fontWeight: 600, fontSize: 13 }}>
+            {plannerSavedNotice}
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
       <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.95)", borderBottom: `1px solid ${P.border}` }}>
@@ -838,6 +1245,15 @@ export default function App() {
             {NAV.map(([r, l]) => (
               <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
             ))}
+            {isVerifiedAdmin && (
+              <button
+                type="button"
+                onClick={() => go("admin-planner")}
+                style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, cursor: "pointer", background: route === "admin-planner" ? P.deep : "#FFF0F6", color: route === "admin-planner" ? P.white : P.deep, fontWeight: 700, fontSize: 13 }}
+              >
+                Sổ lịch Admin
+              </button>
+            )}
             <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
           </nav>
         </div>
@@ -848,7 +1264,7 @@ export default function App() {
           <>
             <section style={{ ...card, textAlign: "center" }}>
               <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
-              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, số buổi mặc định theo khóa, ghép nhóm qua danh sách chờ ẩn danh.</p>
+              <p style={{ color: P.soft, margin: "0 auto 18px", maxWidth: 640 }}>Lộ trình HSK1–HSK4 rõ ràng, số buổi mặc định theo khóa, ghép nhóm & chờ học thử (đủ 5 người mở 1 buổi).</p>
               <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
                 <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ghép nhóm</button>
                 <button type="button" onClick={() => go("courses")} style={btnSub}>Khám phá khóa học</button>
@@ -859,6 +1275,8 @@ export default function App() {
         )}
 
         {route === "schedule" && renderScheduleSection()}
+
+        {route === "admin-planner" && renderAdminPlannerPage()}
 
         {route === "courses" && (
           <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
