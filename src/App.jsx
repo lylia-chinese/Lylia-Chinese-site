@@ -132,7 +132,7 @@ const DEFAULT_SESSIONS_BY_LEVEL = { HSK1: 15, HSK2: 20, HSK3: 35, HSK4: 45 };
 const TRIAL_QUOTA = 5;
 const PLANNER_STORAGE_KEY = "lylia_year_planner_v1";
 const TRIAL_STORAGE_KEY = "lylia_trial_waitlist_v1";
-const TUITION_STORAGE_KEY = "lylia_tuition_ledger_v1";
+const TUITION_STORAGE_KEY = "lylia_tuition_ledger_v2";
 
 const SUBJECT_OPTIONS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "Toán 8", "Toán 11"];
 
@@ -147,6 +147,8 @@ const INITIAL_TUITION_RECORDS = [
     paidAmount: 1750000,
     sessionsDone: 14,
     sessionsTotal: 35,
+    sessionsPerWeek: 2,
+    feePerSession: 0,
     cycleLabel: "Đợt 1/2 (chờ buổi 15)",
     note: "Đóng 50% trước học, còn 1.75M đóng ở buổi 15",
     updatedAt: "29/12/2026",
@@ -157,13 +159,15 @@ const INITIAL_TUITION_RECORDS = [
     phone: "0987654321",
     subject: "Toán 8",
     planType: "monthly",
-    totalFee: 1600000,
-    paidAmount: 800000,
-    sessionsDone: 4,
+    totalFee: 960000, // dự tính 2 buổi/tuần x 4 tuần = 8 buổi x 120k
+    paidAmount: 0,
+    sessionsDone: 2,
     sessionsTotal: 8,
-    cycleLabel: "Tháng 12/2026",
-    note: "Đóng theo tháng (8 buổi/tháng)",
-    updatedAt: "20/12/2026",
+    sessionsPerWeek: 2,
+    feePerSession: 120000,
+    cycleLabel: "Tháng 12/2026 (Chưa thanh toán)",
+    note: "Cập nhật dần theo từng buổi (+120k/buổi)",
+    updatedAt: "29/12/2026",
   },
   {
     id: "HV-03",
@@ -175,6 +179,8 @@ const INITIAL_TUITION_RECORDS = [
     paidAmount: 2400000,
     sessionsDone: 6,
     sessionsTotal: 12,
+    sessionsPerWeek: 2,
+    feePerSession: 0,
     cycleLabel: "Đã đủ 100%",
     note: "Đóng 1 cục",
     updatedAt: "15/12/2026",
@@ -298,6 +304,8 @@ export default function App() {
   const [newStudentTotalFee, setNewStudentTotalFee] = useState("3500000");
   const [newStudentPaidFee, setNewStudentPaidFee] = useState("1750000");
   const [newStudentSessionsTotal, setNewStudentSessionsTotal] = useState("35");
+  const [newStudentSessionsPerWeek, setNewStudentSessionsPerWeek] = useState("2");
+  const [newStudentFeePerSession, setNewStudentFeePerSession] = useState("120000");
   const [newStudentCycleLabel, setNewStudentCycleLabel] = useState("Đợt 1/2 (trước học)");
   const [newStudentNote, setNewStudentNote] = useState("");
 
@@ -423,18 +431,32 @@ export default function App() {
     });
   }, [plannerYear, plannerWeek]);
 
+  // Tính số tiền cần thu & còn nợ (tự xử lý riêng cho gói theo tháng/buổi)
+  const getRecordAmounts = (r) => {
+    if (r.planType === "monthly") {
+      const unit = Number(r.feePerSession || 0);
+      const done = Number(r.sessionsDone || 0);
+      const expectedThisMonth = unit > 0 ? done * unit : Number(r.totalFee || 0);
+      const paid = Number(r.paidAmount || 0);
+      const remaining = Math.max(0, expectedThisMonth - paid);
+      return { expected: expectedThisMonth, paid, remaining };
+    }
+    const expected = Number(r.totalFee || 0);
+    const paid = Number(r.paidAmount || 0);
+    return { expected, paid, remaining: Math.max(0, expected - paid) };
+  };
+
   const tuitionSummary = useMemo(() => {
     let totalExpected = 0;
     let totalPaid = 0;
     let phase2Alerts = 0;
     let unpaidCount = 0;
     for (const r of tuitionRecords) {
-      const expected = Number(r.totalFee || 0);
-      const paid = Number(r.paidAmount || 0);
+      const { expected, paid, remaining } = getRecordAmounts(r);
       totalExpected += expected;
       totalPaid += paid;
-      if (paid < expected) unpaidCount += 1;
-      if (r.planType === "two_installments" && paid < expected && Number(r.sessionsDone || 0) >= 14) {
+      if (remaining > 0) unpaidCount += 1;
+      if (r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14) {
         phase2Alerts += 1;
       }
     }
@@ -451,7 +473,7 @@ export default function App() {
     const q = tuitionSearch.trim().toLowerCase();
     return tuitionRecords.filter((r) => {
       if (tuitionSubjectFilter !== "ALL" && r.subject !== tuitionSubjectFilter) return false;
-      const remaining = Math.max(0, Number(r.totalFee || 0) - Number(r.paidAmount || 0));
+      const { remaining } = getRecordAmounts(r);
       if (tuitionStatusFilter === "DUE" && remaining <= 0) return false;
       if (tuitionStatusFilter === "PAID" && remaining > 0) return false;
       if (tuitionStatusFilter === "PHASE2_ALERT" && !(r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14)) return false;
@@ -462,9 +484,13 @@ export default function App() {
 
   function handleAddTuitionRecord(e) {
     e.preventDefault();
-    const totalFee = Math.max(0, Number(newStudentTotalFee || 0));
-    const paidAmount = Math.max(0, Number(newStudentPaidFee || 0));
-    const sessionsTotal = Math.max(1, Number(newStudentSessionsTotal || 15));
+    const isMonthly = newStudentPlan === "monthly";
+    const spw = Math.max(1, Number(newStudentSessionsPerWeek || 2));
+    const sessionsTotal = isMonthly ? spw * 4 : Math.max(1, Number(newStudentSessionsTotal || 15));
+    const feePerSession = isMonthly ? Math.max(0, Number(newStudentFeePerSession || 0)) : 0;
+    const totalFee = isMonthly ? sessionsTotal * feePerSession : Math.max(0, Number(newStudentTotalFee || 0));
+    const paidAmount = isMonthly ? 0 : Math.max(0, Number(newStudentPaidFee || 0));
+
     const record = {
       id: `HV-${Date.now().toString().slice(-5)}`,
       studentName: newStudentName.trim(),
@@ -475,15 +501,11 @@ export default function App() {
       paidAmount,
       sessionsDone: 0,
       sessionsTotal,
-      cycleLabel:
-        newStudentCycleLabel.trim() ||
-        (newStudentPlan === "lump_sum"
-          ? paidAmount >= totalFee
-            ? "Đã đủ 100%"
-            : "Chờ đóng 1 cục"
-          : newStudentPlan === "two_installments"
-            ? "Đợt 1/2 (trước học)"
-            : "Tháng hiện tại"),
+      sessionsPerWeek: spw,
+      feePerSession,
+      cycleLabel: isMonthly
+        ? `Tháng hiện tại (${spw}b/tuần → ${sessionsTotal}b/tháng)`
+        : newStudentCycleLabel.trim() || (newStudentPlan === "lump_sum" ? (paidAmount >= totalFee ? "Đã đủ 100%" : "Chờ đóng 1 cục") : "Đợt 1/2 (trước học)"),
       note: newStudentNote.trim(),
       updatedAt: new Date().toLocaleDateString("vi-VN"),
     };
@@ -498,40 +520,52 @@ export default function App() {
     setTuitionRecords((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
-        const total = Number(r.totalFee || 0);
+        const { expected } = getRecordAmounts(r);
         const currentPaid = Number(r.paidAmount || 0);
         if (actionType === "phase1_50") {
-          const nextPaid = Math.max(currentPaid, Math.round(total * 0.5));
+          const nextPaid = Math.max(currentPaid, Math.round(expected * 0.5));
           return { ...r, paidAmount: nextPaid, cycleLabel: "Đã xong đợt 1 (50%)", updatedAt: new Date().toLocaleDateString("vi-VN") };
         }
         if (actionType === "full_100") {
-          return { ...r, paidAmount: total, cycleLabel: "Đã đủ 100%", updatedAt: new Date().toLocaleDateString("vi-VN") };
+          return { ...r, paidAmount: expected, cycleLabel: "Đã thanh toán đủ", updatedAt: new Date().toLocaleDateString("vi-VN") };
         }
-        if (actionType === "add_month") {
-          const perMonth = Math.max(400000, Math.round(total / Math.max(1, Math.ceil((r.sessionsTotal || 8) / 8))));
-          const nextPaid = Math.min(total, currentPaid + perMonth);
+        if (actionType === "reset_month") {
+          const spw = Number(r.sessionsPerWeek || 2);
           return {
             ...r,
-            paidAmount: nextPaid,
-            cycleLabel: nextPaid >= total ? "Đã đủ 100%" : "Đã thu thêm 1 tháng",
+            sessionsDone: 0,
+            sessionsTotal: spw * 4,
+            paidAmount: 0,
+            cycleLabel: "Tháng mới (Chưa thanh toán)",
             updatedAt: new Date().toLocaleDateString("vi-VN"),
           };
         }
         return r;
       })
     );
-    setTuitionNotice("Đã cập nhật đợt nộp học phí.");
+    setTuitionNotice(actionType === "reset_month" ? "Đã sang tháng mới (reset buổi về 0)." : "Đã cập nhật trạng thái thanh toán.");
   }
 
   function handleBumpSession(id) {
     setTuitionRecords((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
-        const nextDone = Math.min(Number(r.sessionsTotal || 99), Number(r.sessionsDone || 0) + 1);
-        const alertTag = r.planType === "two_installments" && nextDone === 15 && Number(r.paidAmount || 0) < Number(r.totalFee || 0)
+        const nextDone = Number(r.sessionsDone || 0) + 1;
+        if (r.planType === "monthly") {
+          const unit = Number(r.feePerSession || 0);
+          const accrued = nextDone * unit;
+          return {
+            ...r,
+            sessionsDone: nextDone,
+            cycleLabel: `B${nextDone} (${accrued.toLocaleString("vi-VN")}đ)${Number(r.paidAmount || 0) >= accrued && accrued > 0 ? " · Đã thanh toán" : " · Chưa thanh toán"}`,
+            updatedAt: new Date().toLocaleDateString("vi-VN"),
+          };
+        }
+        const capped = Math.min(Number(r.sessionsTotal || 99), nextDone);
+        const alertTag = r.planType === "two_installments" && capped === 15 && Number(r.paidAmount || 0) < Number(r.totalFee || 0)
           ? " · CHẠM BUỔI 15 (NHẮC ĐỢT 2)"
           : "";
-        return { ...r, sessionsDone: nextDone, cycleLabel: `${r.cycleLabel.split(" · ")[0]}${alertTag}`, updatedAt: new Date().toLocaleDateString("vi-VN") };
+        return { ...r, sessionsDone: capped, cycleLabel: `${r.cycleLabel.split(" · ")[0]}${alertTag}`, updatedAt: new Date().toLocaleDateString("vi-VN") };
       })
     );
   }
@@ -1100,6 +1134,8 @@ export default function App() {
       );
     }
 
+    const isMonthlyForm = newStudentPlan === "monthly";
+
     return (
       <section style={{ ...card, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF5F9 100%)", display: "grid", gap: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
@@ -1107,7 +1143,7 @@ export default function App() {
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>CHỈ ADMIN · HSK 1–4, TOÁN 8 & TOÁN 11</span>
             <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28 }}>Tổng hợp tình trạng nộp học phí</h1>
             <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>
-              Hỗ trợ đóng 1 cục, chia 2 đợt (50% trước học – 50% khi chạm buổi 15) và đóng theo tháng.
+              Đóng 1 cục, chia 2 đợt (50% trước học – 50% khi chạm buổi 15) và đóng theo tháng/buổi (tự cộng tiền mỗi buổi rồi chốt cuối tháng).
             </p>
           </div>
           <button type="button" onClick={() => go("admin-planner")} style={btnSub}>Mở sổ lịch 52 tuần</button>
@@ -1119,11 +1155,11 @@ export default function App() {
             <div style={{ fontSize: 18, fontWeight: 700, color: P.availText, marginTop: 4 }}>{vnd(tuitionSummary.totalPaid)}</div>
           </div>
           <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}>
-            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>CÒN NỢ</div>
+            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>CÒN PHẢI THU</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: "#A62626", marginTop: 4 }}>{vnd(tuitionSummary.totalRemaining)}</div>
           </div>
           <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}>
-            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>HV CÒN NỢ</div>
+            <div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>HV CHƯA THANH TOÁN ĐỦ</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: P.ink, marginTop: 4 }}>{tuitionSummary.unpaidCount} HV</div>
           </div>
           <div style={{ padding: 14, borderRadius: 16, background: "#FFF3D6", border: "1px solid #F2D69A" }}>
@@ -1143,17 +1179,30 @@ export default function App() {
             <select value={newStudentPlan} onChange={(e) => setNewStudentPlan(e.target.value)} style={inp}>
               <option value="two_installments">Chia 2 đợt (50% - 50%)</option>
               <option value="lump_sum">Đóng 1 cục (100%)</option>
-              <option value="monthly">Theo tháng (1 tháng/lần)</option>
+              <option value="monthly">Theo tháng / tính từng buổi</option>
             </select>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
-            <input type="number" min="0" step="10000" required placeholder="Tổng học phí" value={newStudentTotalFee} onChange={(e) => setNewStudentTotalFee(e.target.value)} style={inp} />
-            <input type="number" min="0" step="10000" required placeholder="Đã đóng" value={newStudentPaidFee} onChange={(e) => setNewStudentPaidFee(e.target.value)} style={inp} />
-            <input type="number" min="1" required placeholder="Tổng số buổi" value={newStudentSessionsTotal} onChange={(e) => setNewStudentSessionsTotal(e.target.value)} style={inp} />
-            <input placeholder="Đợt hiện tại (VD: Đợt 1/2)" value={newStudentCycleLabel} onChange={(e) => setNewStudentCycleLabel(e.target.value)} style={inp} />
-          </div>
+          {isMonthlyForm ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+              <input type="number" min="1" max="7" required placeholder="Số buổi/tuần" value={newStudentSessionsPerWeek} onChange={(e) => setNewStudentSessionsPerWeek(e.target.value)} style={inp} />
+              <div style={{ ...inp, background: "#FAF5F8", color: P.soft }}>
+                Suy ra: <b>{Math.max(1, Number(newStudentSessionsPerWeek || 0)) * 4} buổi/tháng</b>
+              </div>
+              <input type="number" min="0" step="10000" required placeholder="Đơn giá/buổi (VD: 120000)" value={newStudentFeePerSession} onChange={(e) => setNewStudentFeePerSession(e.target.value)} style={inp} />
+              <div style={{ ...inp, background: "#FAF5F8", color: P.availText }}>
+                Dự tính tháng: <b>{vnd(Math.max(1, Number(newStudentSessionsPerWeek || 0)) * 4 * Math.max(0, Number(newStudentFeePerSession || 0)))}</b>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
+              <input type="number" min="0" step="10000" required placeholder="Tổng học phí" value={newStudentTotalFee} onChange={(e) => setNewStudentTotalFee(e.target.value)} style={inp} />
+              <input type="number" min="0" step="10000" required placeholder="Đã đóng" value={newStudentPaidFee} onChange={(e) => setNewStudentPaidFee(e.target.value)} style={inp} />
+              <input type="number" min="1" required placeholder="Tổng số buổi" value={newStudentSessionsTotal} onChange={(e) => setNewStudentSessionsTotal(e.target.value)} style={inp} />
+              <input placeholder="Đợt hiện tại (VD: Đợt 1/2)" value={newStudentCycleLabel} onChange={(e) => setNewStudentCycleLabel(e.target.value)} style={inp} />
+            </div>
+          )}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <input placeholder="Ghi chú (VD: buổi 15 nhắc đóng nốt 50%)" value={newStudentNote} onChange={(e) => setNewStudentNote(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
+            <input placeholder="Ghi chú (VD: 120k/buổi, cuối tháng chốt)" value={newStudentNote} onChange={(e) => setNewStudentNote(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
             <button type="submit" style={btnMain}>Lưu học viên</button>
           </div>
         </form>
@@ -1166,30 +1215,34 @@ export default function App() {
           </select>
           <select value={tuitionStatusFilter} onChange={(e) => setTuitionStatusFilter(e.target.value)} style={{ ...inp, width: "auto" }}>
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="DUE">Còn nợ</option>
+            <option value="DUE">Chưa thanh toán đủ</option>
             <option value="PHASE2_ALERT">Sắp/đã chạm buổi 15 (chờ đợt 2)</option>
-            <option value="PAID">Đã đóng đủ</option>
+            <option value="PAID">Đã thanh toán</option>
           </select>
         </div>
 
         <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.border}`, background: P.white }}>
-          <table style={{ width: "100%", minWidth: 880, borderCollapse: "collapse", fontSize: 13 }}>
+          <table style={{ width: "100%", minWidth: 960, borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: P.pastel, textAlign: "left" }}>
                 <th style={{ padding: "12px 12px" }}>Học viên</th>
                 <th style={{ padding: "12px 12px" }}>Môn</th>
-                <th style={{ padding: "12px 12px" }}>Hình thức</th>
-                <th style={{ padding: "12px 12px" }}>Buổi</th>
-                <th style={{ padding: "12px 12px" }}>Đã đóng / Tổng</th>
-                <th style={{ padding: "12px 12px" }}>Còn thiếu</th>
-                <th style={{ padding: "12px 12px" }}>Thao tác nhanh</th>
+                <th style={{ padding: "12px 12px" }}>Hình thức / Tuần</th>
+                <th style={{ padding: "12px 12px" }}>Buổi đã học</th>
+                <th style={{ padding: "12px 12px" }}>Phát sinh / Đã thu</th>
+                <th style={{ padding: "12px 12px" }}>Trạng thái / Còn thiếu</th>
+                <th style={{ padding: "12px 12px" }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {filteredTuitionRecords.map((r) => {
-                const remaining = Math.max(0, Number(r.totalFee || 0) - Number(r.paidAmount || 0));
+                const { expected, paid, remaining } = getRecordAmounts(r);
+                const isMonthly = r.planType === "monthly";
                 const isPhase2Alert = r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14;
-                const planLabel = r.planType === "lump_sum" ? "1 cục" : r.planType === "two_installments" ? "2 đợt (50/50)" : "Theo tháng";
+                const spw = Number(r.sessionsPerWeek || 0);
+                const monthlyEst = spw > 0 ? spw * 4 : r.sessionsTotal;
+                const planLabel = r.planType === "lump_sum" ? "1 cục" : r.planType === "two_installments" ? "2 đợt (50/50)" : `Theo tháng (${vnd(r.feePerSession)}/b)`;
+
                 return (
                   <tr key={r.id} style={{ borderTop: `1px solid ${P.border}`, background: isPhase2Alert ? "#FFF9EB" : P.white }}>
                     <td style={{ padding: "11px 12px" }}>
@@ -1198,28 +1251,39 @@ export default function App() {
                       {r.note && <div style={{ fontSize: 11, color: P.deep }}>{r.note}</div>}
                     </td>
                     <td style={{ padding: "11px 12px", fontWeight: 600 }}>{r.subject}</td>
-                    <td style={{ padding: "11px 12px" }}>{planLabel}</td>
+                    <td style={{ padding: "11px 12px" }}>
+                      <div>{planLabel}</div>
+                      {isMonthly && spw > 0 && (
+                        <div style={{ fontSize: 11, color: P.soft }}>{spw} buổi/tuần → {monthlyEst} buổi/tháng</div>
+                      )}
+                    </td>
                     <td style={{ padding: "11px 12px" }}>
                       <div><b>{r.sessionsDone}</b>/{r.sessionsTotal} buổi</div>
-                      <button type="button" onClick={() => handleBumpSession(r.id)} style={{ marginTop: 4, padding: "3px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, fontSize: 11, cursor: "pointer" }}>+1 buổi</button>
+                      <button type="button" onClick={() => handleBumpSession(r.id)} style={{ marginTop: 4, padding: "4px 9px", borderRadius: 8, border: `1px solid ${P.pink}`, background: "#FFF6FA", color: P.availText, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+                        {isMonthly && r.feePerSession > 0 ? `+1 buổi (+${Math.round(r.feePerSession / 1000)}k)` : "+1 buổi"}
+                      </button>
                     </td>
                     <td style={{ padding: "11px 12px" }}>
-                      <div style={{ fontWeight: 600, color: P.availText }}>{vnd(r.paidAmount)}</div>
-                      <div style={{ fontSize: 11, color: P.soft }}>/ {vnd(r.totalFee)}</div>
+                      <div style={{ fontWeight: 700, color: P.ink }}>
+                        {isMonthly ? `Tạm tính: ${vnd(expected)}` : `Tổng: ${vnd(expected)}`}
+                      </div>
+                      <div style={{ fontSize: 11, color: P.availText }}>Đã thu: {vnd(paid)}</div>
                     </td>
                     <td style={{ padding: "11px 12px", fontWeight: 700, color: remaining > 0 ? "#A62626" : "#2E7D32" }}>
-                      {remaining > 0 ? vnd(remaining) : "Đã đủ"}
+                      {expected === 0 && isMonthly ? "Chưa có buổi học" : remaining > 0 ? `Chưa thanh toán (${vnd(remaining)})` : "Đã thanh toán"}
                     </td>
                     <td style={{ padding: "11px 12px" }}>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {r.planType === "two_installments" && remaining > 0 && Number(r.paidAmount || 0) < Number(r.totalFee || 0) * 0.5 && (
+                        {r.planType === "two_installments" && remaining > 0 && paid < expected * 0.5 && (
                           <button type="button" onClick={() => handleRecordInstallment(r.id, "phase1_50")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.pastel, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đợt 1 (50%)</button>
                         )}
-                        {r.planType === "monthly" && remaining > 0 && (
-                          <button type="button" onClick={() => handleRecordInstallment(r.id, "add_month")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.blue}`, background: P.waitBg, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>+1 tháng</button>
-                        )}
                         {remaining > 0 && (
-                          <button type="button" onClick={() => handleRecordInstallment(r.id, "full_100")} style={{ padding: "5px 8px", borderRadius: 8, border: "none", background: P.deep, color: P.white, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đủ 100%</button>
+                          <button type="button" onClick={() => handleRecordInstallment(r.id, "full_100")} style={{ padding: "5px 8px", borderRadius: 8, border: "none", background: P.deep, color: P.white, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                            {isMonthly ? "Chốt đã thanh toán" : "Đủ 100%"}
+                          </button>
+                        )}
+                        {isMonthly && (
+                          <button type="button" onClick={() => handleRecordInstallment(r.id, "reset_month")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.blue}`, background: P.waitBg, color: P.waitText, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Tháng mới</button>
                         )}
                         <button type="button" onClick={() => handleDeleteTuitionRecord(r.id)} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.soft, fontSize: 11, cursor: "pointer" }}>Xóa</button>
                       </div>
