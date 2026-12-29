@@ -213,7 +213,6 @@ export default function App() {
   const nowDate = useMemo(() => new Date(), []);
   const [plannerYear, setPlannerYear] = useState(() => nowDate.getFullYear());
   const [plannerWeek, setPlannerWeek] = useState(() => Math.min(52, Math.max(1, getISOWeekNumber(nowDate))));
-  const [plannerDay, setPlannerDay] = useState(1);
   const [plannerNotes, setPlannerNotes] = useState(() => {
     try {
       const raw = localStorage.getItem(PLANNER_STORAGE_KEY);
@@ -838,56 +837,151 @@ export default function App() {
       );
     }
 
+    const activeEditMeta = (() => {
+      if (!editingCellKey) return null;
+      for (const d of DAYS) {
+        for (const s of BASE_SHIFTS) {
+          if (makePlannerKey(plannerYear, plannerWeek, d.id, s.id) === editingCellKey) {
+            return { day: d, shift: s };
+          }
+        }
+      }
+      return null;
+    })();
+
     return (
       <section style={{ ...card, background: "linear-gradient(180deg, #FFFDF9 0%, #FFF4F8 100%)", display: "grid", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Sổ lịch ghi chú 52 tuần</h1>
-            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate})</p>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>
+              SỔ LỊCH 52 TUẦN
+            </span>
+            <h1 style={{ margin: "8px 0 2px", fontFamily: '"Playfair Display", serif', fontSize: 26 }}>
+              Bảng lịch học viên theo tuần
+            </h1>
+            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>
+              Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate}) · Bấm ô để ghi ai học buổi nào.
+            </p>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" onClick={() => shiftPlannerWeek(-1)} style={btnSub}>← Tuần trước</button>
+            <select
+              value={plannerWeek}
+              onChange={(e) => { setPlannerWeek(Number(e.target.value)); setEditingCellKey(""); setPlannerSavedNotice(""); }}
+              style={{ ...inp, width: "auto", padding: "9px 12px", fontWeight: 600 }}
+            >
+              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
+                <option key={w} value={w}>Tuần {w}</option>
+              ))}
+            </select>
             <button type="button" onClick={() => shiftPlannerWeek(1)} style={btnMain}>Lật tuần sau →</button>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {weekDates.map((d) => (
-            <button key={d.id} type="button" onClick={() => { setPlannerDay(d.id); setEditingCellKey(""); }} style={{ padding: "7px 13px", borderRadius: 999, border: `1px solid ${d.id === plannerDay ? P.deep : P.border}`, background: d.id === plannerDay ? P.deep : P.white, color: d.id === plannerDay ? P.white : P.ink, fontSize: 12, cursor: "pointer" }}>
-              {d.label} ({d.labelDate})
-            </button>
-          ))}
+
+        <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.pink}`, background: P.white, boxShadow: "0 6px 20px rgba(199,127,159,0.08)" }}>
+          <table style={{ width: "100%", minWidth: 860, borderCollapse: "collapse", fontSize: 12.5 }}>
+            <thead>
+              <tr style={{ background: P.pastel }}>
+                <th style={{ padding: "12px 12px", textAlign: "left", position: "sticky", left: 0, background: P.pastel, zIndex: 2, borderRight: `1px solid ${P.pink}`, width: 135 }}>
+                  Ca / Giờ
+                </th>
+                {weekDates.map((d) => (
+                  <th key={d.id} style={{ padding: "10px 10px", textAlign: "left", borderRight: `1px solid ${P.border}`, minWidth: 112 }}>
+                    <div style={{ fontWeight: 700, color: P.ink }}>{d.label}</div>
+                    <div style={{ fontSize: 11, color: P.soft, fontWeight: 500 }}>{d.labelDate}</div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {BASE_SHIFTS.map((baseShift) => (
+                <tr key={baseShift.id} style={{ borderTop: `1px solid ${P.border}` }}>
+                  <td style={{ padding: "10px 12px", position: "sticky", left: 0, background: "#FFF9FC", zIndex: 1, borderRight: `1px solid ${P.pink}`, verticalAlign: "top" }}>
+                    <div style={{ fontWeight: 700, color: P.ink }}>{baseShift.name}</div>
+                    <div style={{ fontSize: 11, color: P.soft }}>{baseShift.start}–{baseShift.end}</div>
+                  </td>
+                  {weekDates.map((d) => {
+                    const key = makePlannerKey(plannerYear, plannerWeek, d.id, baseShift.id);
+                    const entry = plannerNotes[key] || {};
+                    const isSelected = editingCellKey === key;
+                    const hasContent = Boolean(entry.students || entry.memo);
+                    return (
+                      <td
+                        key={key}
+                        onClick={() => startEditPlannerCell(d.id, baseShift)}
+                        style={{
+                          padding: "8px 9px",
+                          borderRight: `1px solid ${P.border}`,
+                          verticalAlign: "top",
+                          cursor: "pointer",
+                          background: isSelected ? "#FFEAF3" : hasContent ? "#FFFDF8" : P.white,
+                          outline: isSelected ? `2px solid ${P.deep}` : "none",
+                          outlineOffset: -2,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: hasContent ? P.pastel : "#F5F2F4", color: hasContent ? P.availText : P.soft }}>
+                            {entry.level || "HSK1"}
+                          </span>
+                          <span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span>
+                        </div>
+                        <div style={{ fontWeight: 600, color: hasContent ? P.ink : "#B4A6B1", lineHeight: 1.35, minHeight: 28 }}>
+                          {entry.students || "+ Ghi học viên"}
+                        </div>
+                        {entry.memo && (
+                          <div style={{ fontSize: 11, color: P.soft, marginTop: 3, lineHeight: 1.3, wordBreak: "break-word" }}>
+                            {entry.memo}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div style={{ display: "grid", gap: 12 }}>
-          {BASE_SHIFTS.map((baseShift) => {
-            const key = makePlannerKey(plannerYear, plannerWeek, plannerDay, baseShift.id);
-            const entry = plannerNotes[key] || {};
-            const isEditing = editingCellKey === key;
-            return (
-              <div key={key} style={{ padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <strong>{baseShift.name} ({baseShift.start}–{baseShift.end}) · {entry.level || "Chưa gán"} · {entry.status || "Trống"}</strong>
-                  {!isEditing ? (
-                    <button type="button" onClick={() => startEditPlannerCell(plannerDay, baseShift)} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>Chỉnh sửa</button>
-                  ) : (
-                    <button type="button" onClick={() => savePlannerCell(plannerDay, baseShift)} style={{ ...btnMain, padding: "6px 12px", fontSize: 12 }}>Lưu trang</button>
-                  )}
-                </div>
-                {!isEditing ? (
-                  <div style={{ fontSize: 13, color: P.soft }}>Học viên: {entry.students || "Chưa ghi"} {entry.memo ? `· ${entry.memo}` : ""}</div>
-                ) : (
-                  <div style={{ display: "grid", gap: 8 }}>
-                    <input placeholder="Danh sách học viên" value={draftStudents} onChange={(e) => setDraftStudents(e.target.value)} style={inp} />
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                      <select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}><option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option></select>
-                      <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}><option value="Đang học">Đang học</option><option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option><option value="Trống ca">Trống ca</option></select>
-                    </div>
-                    <input placeholder="Ghi chú buổi học" value={draftMemo} onChange={(e) => setDraftMemo(e.target.value)} style={inp} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+
+        {activeEditMeta && (
+          <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.deep}`, display: "grid", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <strong>
+                Sửa ô: Tuần {plannerWeek}/{plannerYear} · {activeEditMeta.day.label} ({weekDates.find((x) => x.id === activeEditMeta.day.id)?.labelDate}) · {activeEditMeta.shift.name} ({activeEditMeta.shift.start}–{activeEditMeta.shift.end})
+              </strong>
+              <button type="button" onClick={() => setEditingCellKey("")} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
+            </div>
+            <input placeholder="Ai học buổi này? (VD: Lan, Minh - nhóm HSK2)" value={draftStudents} onChange={(e) => setDraftStudents(e.target.value)} style={inp} />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
+              <select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}>
+                <option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option>
+              </select>
+              <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}>
+                <option value="Đang học">Đang học</option><option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option><option value="Trống ca">Trống ca</option>
+              </select>
+            </div>
+            <input placeholder="Ghi chú bài học / học phí / nhắc lịch" value={draftMemo} onChange={(e) => setDraftMemo(e.target.value)} style={inp} />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" onClick={() => savePlannerCell(activeEditMeta.day.id, activeEditMeta.shift)} style={btnMain}>Lưu ô</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const key = makePlannerKey(plannerYear, plannerWeek, activeEditMeta.day.id, activeEditMeta.shift.id);
+                  setPlannerNotes((prev) => {
+                    const next = { ...prev };
+                    delete next[key];
+                    return next;
+                  });
+                  setEditingCellKey("");
+                  setPlannerSavedNotice("Đã xóa ghi chú ô này.");
+                }}
+                style={btnSub}
+              >
+                Xóa ô
+              </button>
+            </div>
+          </div>
+        )}
+
         {plannerSavedNotice && <div style={{ padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 13 }}>{plannerSavedNotice}</div>}
       </section>
     );
