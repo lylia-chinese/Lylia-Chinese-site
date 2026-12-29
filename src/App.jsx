@@ -76,6 +76,37 @@ const COURSES = [
   { id: "hsk4", label: "HSK 4", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc" },
 ];
 
+const HSK_HUBS = [
+  {
+    level: "HSK 1",
+    title: "Sơ cấp nền tảng",
+    slideNote: "Slide thanh điệu, nét cơ bản & mẫu câu chào hỏi",
+    exerciseNote: "Bài tập ghép Pinyin, nghe chọn hình & điền từ",
+    examNote: "Đề luyện 15–20 phút theo format HSK 1",
+  },
+  {
+    level: "HSK 2",
+    title: "Giao tiếp đời sống",
+    slideNote: "Slide phó từ chỉ mức độ, câu hỏi đuôi & mua sắm",
+    exerciseNote: "Bài tập nối câu, đọc đoạn ngắn & chữa lỗi sai",
+    examNote: "Đề mô phỏng HSK 2 có bấm giờ",
+  },
+  {
+    level: "HSK 3",
+    title: "Kể chuyện & học tập",
+    slideNote: "Slide bổ ngữ kết quả, câu bị động nhẹ & liên từ",
+    exerciseNote: "Bài tập sắp xếp câu, tóm tắt ý & luyện viết",
+    examNote: "Bộ đề tổng hợp nghe – đọc – viết HSK 3",
+  },
+  {
+    level: "HSK 4",
+    title: "Lập luận & bứt tốc",
+    slideNote: "Slide thành ngữ hay dùng, cấu trúc nâng cao & từ đồng nghĩa",
+    exerciseNote: "Bài tập đọc hiểu dài, viết đoạn & phản xạ nói",
+    examNote: "Đề thi thử chuẩn hóa HSK 4",
+  },
+];
+
 const COMBO = {
   id: "combo-hsk1-3",
   label: "Gói HSK 1–3",
@@ -198,6 +229,8 @@ export default function App() {
   const [draftStatus, setDraftStatus] = useState("Đang học");
   const [draftMemo, setDraftMemo] = useState("");
   const [plannerSavedNotice, setPlannerSavedNotice] = useState("");
+
+  const [selectedHubLevel, setSelectedHubLevel] = useState("HSK 1");
 
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
@@ -592,6 +625,8 @@ export default function App() {
   const btnSub = { padding: "11px 18px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.white, color: P.ink, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-block" };
   const inp = { padding: 11, borderRadius: 12, border: `1px solid ${P.border}`, background: P.white, color: P.ink, width: "100%", boxSizing: "border-box" };
 
+  const activeHub = HSK_HUBS.find((h) => h.level === selectedHubLevel) || HSK_HUBS[0];
+
   const renderScheduleSection = () => {
     const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
     const pickedTrialQueue = selectedShift ? trialByShift[selectedShift.id] || [] : [];
@@ -830,7 +865,7 @@ export default function App() {
               <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
               <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
                 <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ghép nhóm</button>
-                <button type="button" onClick={() => go("materials")} style={btnSub}>Kho tài liệu Notion</button>
+                <button type="button" onClick={() => go("materials")} style={btnSub}>Kho tài liệu HSK 1–4</button>
               </div>
             </section>
             {renderScheduleSection()}
@@ -875,23 +910,62 @@ export default function App() {
         )}
 
         {route === "materials" && (
-          <section style={{ ...card, display: "grid", gap: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+          <section style={{ ...card, display: "grid", gap: 18, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
               <div>
-                <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Tài liệu chung HSK 1–4</h1>
-                <p style={{ margin: "4px 0 0", color: P.soft, fontSize: 13 }}>Trang Notion công khai của Lylia Chinese.</p>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE · HSK 1–4</span>
+                <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28 }}>Kho học liệu & Bài tập</h1>
+                <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Bản embed Notion đang bị khóa đổi Light nên web hiển thị thẻ sáng đồng bộ để mở tab Notion sạch sẽ.</p>
               </div>
-              <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở trang Notion Public</a>
+              <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a>
             </div>
-            <iframe
-              src={NOTION_PUBLIC_URL}
-              title="Notion Public"
-              width="100%"
-              height="600"
-              frameBorder="0"
-              allowFullScreen
-              style={{ width: "100%", height: 600, border: `1px solid ${P.border}`, borderRadius: 14 }}
-            />
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {HSK_HUBS.map((h) => (
+                <button
+                  key={h.level}
+                  type="button"
+                  onClick={() => setSelectedHubLevel(h.level)}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: 999,
+                    border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`,
+                    background: selectedHubLevel === h.level ? P.deep : P.white,
+                    color: selectedHubLevel === h.level ? P.white : P.ink,
+                    fontWeight: 600,
+                    fontSize: 13,
+                    cursor: "pointer",
+                  }}
+                >
+                  {h.level}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span>
+                <strong style={{ fontSize: 15 }}>{activeHub.level} · {activeHub.title}</strong>
+                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.slideNote}</span>
+              </div>
+              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>BÀI TẬP & ĐÁP ÁN</span>
+                <strong style={{ fontSize: 15 }}>Luyện theo kỹ năng</strong>
+                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.exerciseNote}</span>
+              </div>
+              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>ĐỀ THI & DẠNG ĐỀ</span>
+                <strong style={{ fontSize: 15 }}>Bộ đề kiểm tra</strong>
+                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}>
+              <div style={{ fontSize: 13, color: P.soft }}>
+                Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a>
+              </div>
+              <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a>
+            </div>
           </section>
         )}
 
@@ -950,8 +1024,8 @@ export default function App() {
         )}
 
         {route === "portal" && (
-          <section style={{ ...card, display: "grid", gap: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+          <section style={{ ...card, display: "grid", gap: 16, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
               <div>
                 <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
                 {auth && <p style={{ margin: "4px 0 0" }}>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}
@@ -961,15 +1035,18 @@ export default function App() {
               )}
             </div>
             {auth ? (
-              <iframe
-                src={NOTION_STUDENT_URL}
-                title="Notion Học viên"
-                width="100%"
-                height="600"
-                frameBorder="0"
-                allowFullScreen
-                style={{ width: "100%", height: 600, border: `1px solid ${P.border}`, borderRadius: 14 }}
-              />
+              <div style={{ display: "grid", gap: 12 }}>
+                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 8 }}>
+                  <strong>Học liệu & Bài tập riêng cho {auth.course.label}</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>
+                    Bấm <b>Mở Notion bài tập</b> để xem trọn vẹn trang học viên ở tab sáng, hoặc mở thư mục Drive riêng bên dưới.
+                  </span>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                    <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
+                    <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
+                  </div>
+                </div>
+              </div>
             ) : (
               <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
             )}
