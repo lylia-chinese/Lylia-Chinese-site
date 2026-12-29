@@ -627,6 +627,61 @@ export default function App() {
 
   const activeHub = HSK_HUBS.find((h) => h.level === selectedHubLevel) || HSK_HUBS[0];
 
+  const renderShiftPoolBadge = (shift) => {
+    const queue = waitlistByShift[shift.id] || [];
+    const tQueue = trialByShift[shift.id] || [];
+    const isAvail = shift.status === "available";
+    const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode);
+    const busyRow = savingShiftId === shift.id;
+
+    return (
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <span
+          style={{
+            padding: "5px 12px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 600,
+            background: isAvail ? P.availBg : P.bookedBg,
+            color: isAvail ? P.availText : P.bookedText,
+          }}
+        >
+          {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
+        </span>
+        {queue.length > 0 && (
+          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>
+            👥 Chờ {queue.length}/3
+          </span>
+        )}
+        {tQueue.length > 0 && (
+          <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>
+            🎓 Học thử {tQueue.length}/{TRIAL_QUOTA}
+          </span>
+        )}
+        {canEdit && (
+          <div style={{ display: "inline-flex", gap: 6 }}>
+            <button
+              type="button"
+              disabled={busyRow || isAvail}
+              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "available"); }}
+              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.pink}`, background: isAvail ? P.pastel : P.white, color: P.availText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+            >
+              Còn trống
+            </button>
+            <button
+              type="button"
+              disabled={busyRow || !isAvail}
+              onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(shift, "booked"); }}
+              style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.border}`, background: !isAvail ? P.bookedBg : P.white, color: P.bookedText, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+            >
+              Đã kín lịch
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderScheduleSection = () => {
     const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
     const pickedTrialQueue = selectedShift ? trialByShift[selectedShift.id] || [] : [];
@@ -692,40 +747,37 @@ export default function App() {
                 </tr>
               </thead>
               <tbody>
-                {dayShifts.map((s) => {
-                  const queue = waitlistByShift[s.id] || [];
-                  const tQueue = trialByShift[s.id] || [];
-                  const isAvail = s.status === "available";
-                  return (
-                    <tr key={s.id} onClick={() => openShiftForm(s)} style={{ borderTop: `1px solid ${P.border}`, cursor: "pointer", background: selectedShift?.id === s.id ? "#FFF0F6" : P.white }}>
-                      <td style={{ padding: "13px 16px", fontWeight: 600 }}>{s.name}</td>
-                      <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
-                      <td style={{ padding: "13px 16px" }}>
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                          <span style={{ padding: "5px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>
-                            {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
-                          </span>
-                          {queue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>👥 Chờ {queue.length}/3</span>}
-                          {tQueue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFF1D6", color: "#8A5A00" }}>🎓 Học thử {tQueue.length}/{TRIAL_QUOTA}</span>}
-                          {isVerifiedAdmin && adminEditMode && (
-                            <>
-                              <button type="button" disabled={savingShiftId === s.id || isAvail} onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(s, "available"); }} style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.pink}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Còn trống</button>
-                              <button type="button" disabled={savingShiftId === s.id || !isAvail} onClick={(e) => { e.stopPropagation(); handleSetShiftStatus(s, "booked"); }} style={{ padding: "5px 10px", borderRadius: 10, border: `1px solid ${P.border}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Đã kín lịch</button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {dayShifts.map((s) => (
+                  <tr key={s.id} onClick={() => openShiftForm(s)} style={{ borderTop: `1px solid ${P.border}`, cursor: "pointer", background: selectedShift?.id === s.id ? "#FFF0F6" : P.white }}>
+                    <td style={{ padding: "13px 16px", fontWeight: 600 }}>{s.name}</td>
+                    <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
+                    <td style={{ padding: "13px 16px" }}>{renderShiftPoolBadge(s)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {dayShifts.map((s) => (
-              <div key={s.id} onClick={() => openShiftForm(s)} style={{ padding: 14, borderRadius: 16, border: `1px solid ${P.border}`, background: P.white, cursor: "pointer" }}>
-                <strong>{s.name}</strong> · <span style={{ color: P.soft }}>{s.start}–{s.end}</span>
+              <div
+                key={s.id}
+                onClick={() => openShiftForm(s)}
+                style={{
+                  padding: 14,
+                  borderRadius: 16,
+                  border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`,
+                  background: selectedShift?.id === s.id ? "#FFF0F6" : P.white,
+                  display: "grid",
+                  gap: 8,
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong>{s.name}</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span>
+                </div>
+                {renderShiftPoolBadge(s)}
               </div>
             ))}
           </div>
