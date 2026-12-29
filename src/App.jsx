@@ -33,6 +33,33 @@ const P = {
   waitText: "#3C6E91",
 };
 
+const COURSE_PASTEL_STYLES = {
+  HSK1: { label: "HSK1", bg: "#FFF0F6", border: "#F4C8DC", badgeBg: "#FCE0EC", text: "#A64B75" },
+  HSK2: { label: "HSK2", bg: "#EEF7FC", border: "#C7E2F2", badgeBg: "#DCEEF9", text: "#3A6F91" },
+  HSK3: { label: "HSK3", bg: "#F4EEFF", border: "#DBD0F7", badgeBg: "#E7DEFC", text: "#674EA7" },
+  HSK4: { label: "HSK4", bg: "#FFF5E6", border: "#F5D8AE", badgeBg: "#FDE8C8", text: "#9A5B13" },
+  "Toán 8": { label: "Toán 8", bg: "#ECF9F2", border: "#C3E8D4", badgeBg: "#D7F2E3", text: "#2F7A57" },
+  "Toán 11": { label: "Toán 11", bg: "#FFF9E6", border: "#F2E2A6", badgeBg: "#FDF1C4", text: "#8A6A14" },
+};
+
+const getCoursePastel = (level) => {
+  const normalized = String(level || "").trim();
+  const compact = normalized.replace(/\s+/g, "").toUpperCase();
+  if (compact === "HSK1") return COURSE_PASTEL_STYLES.HSK1;
+  if (compact === "HSK2") return COURSE_PASTEL_STYLES.HSK2;
+  if (compact === "HSK3") return COURSE_PASTEL_STYLES.HSK3;
+  if (compact === "HSK4") return COURSE_PASTEL_STYLES.HSK4;
+  return (
+    COURSE_PASTEL_STYLES[normalized] || {
+      label: normalized || "Khác",
+      bg: "#FFF4F8",
+      border: P.pink,
+      badgeBg: P.pastel,
+      text: P.availText,
+    }
+  );
+};
+
 const DAYS = [
   { id: 1, label: "Thứ 2" },
   { id: 2, label: "Thứ 3" },
@@ -142,7 +169,7 @@ const INITIAL_TUITION_RECORDS = [
     studentName: "Nguyễn Minh Anh",
     phone: "0912345678",
     subject: "HSK 3",
-    planType: "two_installments", // lump_sum | two_installments | monthly
+    planType: "two_installments",
     totalFee: 3500000,
     paidAmount: 1750000,
     sessionsDone: 14,
@@ -159,7 +186,7 @@ const INITIAL_TUITION_RECORDS = [
     phone: "0987654321",
     subject: "Toán 8",
     planType: "monthly",
-    totalFee: 960000, // dự tính 2 buổi/tuần x 4 tuần = 8 buổi x 120k
+    totalFee: 960000,
     paidAmount: 0,
     sessionsDone: 2,
     sessionsTotal: 8,
@@ -283,7 +310,6 @@ export default function App() {
   const [draftMemo, setDraftMemo] = useState("");
   const [plannerSavedNotice, setPlannerSavedNotice] = useState("");
 
-  // Sổ theo dõi học phí (chỉ admin)
   const [tuitionRecords, setTuitionRecords] = useState(() => {
     try {
       const raw = localStorage.getItem(TUITION_STORAGE_KEY);
@@ -294,7 +320,7 @@ export default function App() {
     }
   });
   const [tuitionSubjectFilter, setTuitionSubjectFilter] = useState("ALL");
-  const [tuitionStatusFilter, setTuitionStatusFilter] = useState("ALL"); // ALL | DUE | PAID | PHASE2_ALERT
+  const [tuitionStatusFilter, setTuitionStatusFilter] = useState("ALL");
   const [tuitionSearch, setTuitionSearch] = useState("");
   const [tuitionNotice, setTuitionNotice] = useState("");
   const [newStudentName, setNewStudentName] = useState("");
@@ -431,7 +457,6 @@ export default function App() {
     });
   }, [plannerYear, plannerWeek]);
 
-  // Tính số tiền cần thu & còn nợ (tự xử lý riêng cho gói theo tháng/buổi)
   const getRecordAmounts = (r) => {
     if (r.planType === "monthly") {
       const unit = Number(r.feePerSession || 0);
@@ -1051,6 +1076,26 @@ export default function App() {
           </div>
         </div>
 
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: P.soft, fontWeight: 600 }}>Chú thích màu pastel:</span>
+          {Object.values(COURSE_PASTEL_STYLES).map((item) => (
+            <span
+              key={item.label}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 999,
+                fontSize: 11.5,
+                fontWeight: 700,
+                background: item.bg,
+                color: item.text,
+                border: `1px solid ${item.border}`,
+              }}
+            >
+              {item.label}
+            </span>
+          ))}
+        </div>
+
         <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.pink}`, background: P.white, boxShadow: "0 6px 20px rgba(199,127,159,0.08)" }}>
           <table style={{ width: "100%", minWidth: 860, borderCollapse: "collapse", fontSize: 12.5 }}>
             <thead>
@@ -1076,13 +1121,41 @@ export default function App() {
                     const entry = plannerNotes[key] || {};
                     const isSelected = editingCellKey === key;
                     const hasContent = Boolean(entry.students || entry.memo);
+                    const levelKey = entry.level || "HSK1";
+                    const pastel = getCoursePastel(levelKey);
                     return (
-                      <td key={key} onClick={() => startEditPlannerCell(d.id, baseShift)} style={{ padding: "8px 9px", borderRight: `1px solid ${P.border}`, verticalAlign: "top", cursor: "pointer", background: isSelected ? "#FFEAF3" : hasContent ? "#FFFDF8" : P.white, outline: isSelected ? `2px solid ${P.deep}` : "none", outlineOffset: -2 }}>
+                      <td
+                        key={key}
+                        onClick={() => startEditPlannerCell(d.id, baseShift)}
+                        style={{
+                          padding: "8px 9px",
+                          borderRight: `1px solid ${P.border}`,
+                          borderBottom: hasContent ? `2px solid ${pastel.border}` : `1px solid ${P.border}`,
+                          verticalAlign: "top",
+                          cursor: "pointer",
+                          background: isSelected ? "#FFE4F0" : hasContent ? pastel.bg : P.white,
+                          outline: isSelected ? `2px solid ${P.deep}` : "none",
+                          outlineOffset: -2,
+                        }}
+                      >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: hasContent ? P.pastel : "#F5F2F4", color: hasContent ? P.availText : P.soft }}>{entry.level || "HSK1"}</span>
+                          <span
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              padding: "2px 6px",
+                              borderRadius: 999,
+                              background: hasContent ? pastel.badgeBg : "#F5F2F4",
+                              color: hasContent ? pastel.text : P.soft,
+                            }}
+                          >
+                            {levelKey}
+                          </span>
                           <span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span>
                         </div>
-                        <div style={{ fontWeight: 600, color: hasContent ? P.ink : "#B4A6B1", lineHeight: 1.35, minHeight: 28 }}>{entry.students || "+ Ghi học viên"}</div>
+                        <div style={{ fontWeight: 600, color: hasContent ? P.ink : "#B4A6B1", lineHeight: 1.35, minHeight: 28 }}>
+                          {entry.students || "+ Ghi học viên"}
+                        </div>
                         {entry.memo && <div style={{ fontSize: 11, color: P.soft, marginTop: 3, lineHeight: 1.3, wordBreak: "break-word" }}>{entry.memo}</div>}
                       </td>
                     );
