@@ -62,7 +62,10 @@ async function sbRest(path, { method = "GET", body, prefer } = {}) {
 async function verifyAdmin(req) {
   const auth = req.headers.authorization || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token || !SUPABASE_ANON_KEY) return null;
+  if (!token) return { ok: false, error: "Thiếu token đăng nhập admin." };
+  if (!SUPABASE_ANON_KEY) {
+    return { ok: false, error: "Thiếu SUPABASE_ANON_KEY trên Vercel." };
+  }
 
   const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: {
@@ -70,12 +73,19 @@ async function verifyAdmin(req) {
       Authorization: `Bearer ${token}`,
     },
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    return { ok: false, error: "Token admin hết hạn hoặc không hợp lệ." };
+  }
   const user = await res.json().catch(() => null);
   const email = (user?.email || "").toLowerCase();
-  if (!email) return null;
-  if (ADMIN_EMAIL && email !== ADMIN_EMAIL) return null;
-  return user;
+  if (!email) return { ok: false, error: "Không đọc được email admin." };
+  if (ADMIN_EMAIL && email !== ADMIN_EMAIL) {
+    return {
+      ok: false,
+      error: `Email ${email} không khớp SUPABASE_ADMIN_EMAIL trên Vercel.`,
+    };
+  }
+  return { ok: true, user };
 }
 
 function signStudentToken(payload) {
@@ -104,16 +114,14 @@ export default async function handler(req, res) {
     const { parts } = parseSegments(req);
     const route = parts.join("/");
 
-    // 1. GET /api/shifts
     if (req.method === "GET" && route === "shifts") {
       const shifts = await sbRest("shifts?order=day_of_week.asc,start_time.asc");
       return json(res, 200, { shifts: shifts || [] });
     }
 
-    // 2. PATCH /api/shifts/:id (Admin)
     if (req.method === "PATCH" && parts[0] === "shifts" && parts[1]) {
       const admin = await verifyAdmin(req);
-      if (!admin) return json(res, 401, { error: "Bạn chưa đăng nhập quản trị viên." });
+      if (!admin.ok) return json(res, 401, { error: admin.error });
       const body = await readBody(req);
       const status = body.status === "available" ? "available" : "booked";
       const rows = await sbRest(`shifts?id=eq.${encodeURIComponent(parts[1])}`, {
@@ -128,13 +136,11 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, shift: rows?.[0] || null });
     }
 
-    // 3. GET /api/waitlist
     if (req.method === "GET" && route === "waitlist") {
       const items = await sbRest("waitlist?order=created_at.desc");
       return json(res, 200, { waitlist: items || [] });
     }
 
-    // 4. POST /api/waitlist
     if (req.method === "POST" && route === "waitlist") {
       const body = await readBody(req);
       if (!body.student_name || !body.phone || !body.shift_id) {
@@ -161,7 +167,6 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, item: rows?.[0] || item });
     }
 
-    // 5. POST /api/trial-waitlist
     if (req.method === "POST" && route === "trial-waitlist") {
       const body = await readBody(req);
       if (!body.student_name || !body.phone || !body.shift_id) {
@@ -194,10 +199,9 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, item: rows?.[0] || item });
     }
 
-    // 6. POST /api/admin/trial-waitlist/reset (Admin)
     if (req.method === "POST" && route === "admin/trial-waitlist/reset") {
       const admin = await verifyAdmin(req);
-      if (!admin) return json(res, 401, { error: "Không có quyền admin." });
+      if (!admin.ok) return json(res, 401, { error: admin.error });
       const body = await readBody(req);
       await sbRest(
         `trial_waitlist?shift_id=eq.${encodeURIComponent(body.shift_id)}&status=eq.waiting`,
@@ -206,7 +210,6 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true });
     }
 
-    // 7. POST /api/registrations
     if (req.method === "POST" && route === "registrations") {
       const body = await readBody(req);
       if (!body.name || !body.phone || !body.courseId) {
@@ -233,7 +236,6 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, orderCode });
     }
 
-    // 8. POST /api/student/access
     if (req.method === "POST" && route === "student/access") {
       const body = await readBody(req);
       const email = String(body.email || "").trim().toLowerCase();
@@ -271,10 +273,9 @@ export default async function handler(req, res) {
       });
     }
 
-    // 9. GET / POST / DELETE /api/admin/student-access
     if (route === "admin/student-access" || parts.slice(0, 2).join("/") === "admin/student-access") {
       const admin = await verifyAdmin(req);
-      if (!admin) return json(res, 401, { error: "Không có quyền admin." });
+      if (!admin.ok) return json(res, 401, { error: admin.error });
 
       if (req.method === "GET") {
         const rows = await sbRest("student_access?active=eq.true&order=updated_at.desc");
@@ -327,10 +328,9 @@ export default async function handler(req, res) {
       }
     }
 
-    // 10. GET / POST / DELETE /api/admin/tuition
     if (route === "admin/tuition" || parts.slice(0, 2).join("/") === "admin/tuition") {
       const admin = await verifyAdmin(req);
-      if (!admin) return json(res, 401, { error: "Không có quyền admin." });
+      if (!admin.ok) return json(res, 401, { error: admin.error });
 
       if (req.method === "GET") {
         const rows = await sbRest("tuition_records?order=created_at.desc");
@@ -387,10 +387,9 @@ export default async function handler(req, res) {
       }
     }
 
-    // 11. PUT /api/admin/planner
     if (req.method === "PUT" && route === "admin/planner") {
       const admin = await verifyAdmin(req);
-      if (!admin) return json(res, 401, { error: "Không có quyền admin." });
+      if (!admin.ok) return json(res, 401, { error: admin.error });
       const body = await readBody(req);
       if (!body.key) return json(res, 400, { error: "Thiếu key ô lịch." });
       await sbRest("planner_cells?on_conflict=cell_key", {
