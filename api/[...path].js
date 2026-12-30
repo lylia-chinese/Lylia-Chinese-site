@@ -6,9 +6,12 @@ const RAW_SUPABASE_URL =
   "https://sbuiezdkmvayorxyekij.supabase.co";
 const SUPABASE_URL = RAW_SUPABASE_URL.replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
 
-const SUPABASE_ANON_KEY =
-  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SUPABASE_ANON_KEY = (
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  ""
+).trim();
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 const ADMIN_EMAIL = (process.env.SUPABASE_ADMIN_EMAIL || "").trim().toLowerCase();
 const TOKEN_SECRET =
   process.env.STUDENT_AUTH_SECRET || SUPABASE_SERVICE_ROLE_KEY || "lylia-dev-secret";
@@ -43,7 +46,7 @@ async function readBody(req) {
 }
 
 async function sbRest(path, { method = "GET", body, prefer } = {}) {
-  const key = (SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY).trim();
+  const key = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
   if (!key) {
     throw new Error("Thiếu SUPABASE_SERVICE_ROLE_KEY trên Vercel.");
   }
@@ -83,7 +86,7 @@ async function verifyAdmin(req) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token) return { ok: false, error: "Thiếu token đăng nhập admin." };
 
-  const apiKey = (SUPABASE_ANON_KEY || SUPABASE_SERVICE_ROLE_KEY).trim();
+  const apiKey = SUPABASE_ANON_KEY || SUPABASE_SERVICE_ROLE_KEY;
   if (!apiKey) {
     return { ok: false, error: "Thiếu VITE_SUPABASE_ANON_KEY trên Vercel." };
   }
@@ -95,7 +98,11 @@ async function verifyAdmin(req) {
     },
   });
   if (!res.ok) {
-    return { ok: false, error: "Token admin hết hạn hoặc không hợp lệ." };
+    const errText = await res.text().catch(() => "");
+    return {
+      ok: false,
+      error: `Token admin hết hạn hoặc không hợp lệ (${res.status}). ${errText.slice(0, 120)}`,
+    };
   }
 
   const user = await res.json().catch(() => null);
