@@ -469,6 +469,31 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true });
     }
 
+    if (req.method === "GET" && route === "flashcards") {
+  const rows = await sbRest("flashcard_library?id=eq.shared");
+  const row = rows?.[0] || {};
+  return json(res, 200, {
+    decks: Array.isArray(row.decks) ? row.decks : [],
+    cards: Array.isArray(row.cards) ? row.cards : [],
+  });
+}
+
+if (req.method === "PUT" && route === "flashcards") {
+  const admin = await verifyAdmin(req);
+  if (!admin.ok) return json(res, 401, { error: admin.error });
+  const body = await readBody(req);
+  await sbRest("flashcard_library?on_conflict=id", {
+    method: "POST",
+    prefer: "resolution=merge-duplicates,return=representation",
+    body: {
+      id: "shared",
+      decks: Array.isArray(body.decks) ? body.decks : [],
+      cards: Array.isArray(body.cards) ? body.cards : [],
+      updated_at: new Date().toISOString(),
+    },
+  });
+  return json(res, 200, { ok: true });
+}
     return json(res, 404, { error: "Endpoint không tồn tại." });
   } catch (err) {
     return json(res, err?.status || 500, {
