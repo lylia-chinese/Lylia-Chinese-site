@@ -1582,79 +1582,13 @@ function handleBulkGridSubmit(e) {
   };
   const activeHub = HSK_HUBS.find((h) => h.level === selectedHubLevel) || HSK_HUBS[0];
 
-  const renderNotionEmbed = (url, title) => (
-    const NOTION_EXERCISE_EMBED_URL =
+const NOTION_EXERCISE_EMBED_URL =
   "https://royal-holiday-2eb.notion.site/ebd//08452433d44682588c7881ea4e71ae00";
 const NOTION_EXERCISE_PAGE_URL =
   "https://royal-holiday-2eb.notion.site/08452433d44682588c7881ea4e71ae00";
 
-<div style={{ display: "grid", gap: 16 }}>
-  <div
-    style={{
-      background: "#FFFFFF",
-      border: `1px solid ${P.border}`,
-      borderRadius: 16,
-      padding: 16,
-    }}
-  >
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        marginBottom: 12,
-      }}
-    >
-      <div>
-        <div style={{ fontWeight: 700, color: P.plum }}>Notion bài tập học viên</div>
-        <a
-          href={NOTION_EXERCISE_PAGE_URL}
-          target="_blank"
-          rel="noreferrer"
-          style={{ color: P.deep, fontSize: 14, wordBreak: "break-all" }}
-        >
-          {NOTION_EXERCISE_PAGE_URL}
-        </a>
-      </div>
-      <a
-        href={NOTION_EXERCISE_PAGE_URL}
-        target="_blank"
-        rel="noreferrer"
-        style={{
-          ...btnMain,
-          padding: "8px 14px",
-          fontSize: 13,
-          textDecoration: "none",
-        }}
-      >
-        Mở Notion bài tập
-      </a>
-    </div>
-
-    <div
-      style={{
-        position: "relative",
-        borderRadius: 16,
-        overflow: "hidden",
-        border: `1.5px solid ${P.pink}`,
-        background: "#FFFFFF",
-      }}
-    >
-      <iframe
-        src={NOTION_EXERCISE_EMBED_URL}
-        title="Notion bài tập Lylia Chinese"
-        width="100%"
-        height="600"
-        frameBorder="0"
-        allowFullScreen
-        style={{ display: "block", width: "100%", height: 600, background: "#FFFFFF" }}
-      />
-    </div>
-  </div>
-
-  {(PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID) && (
+const renderNotionEmbed = (url, title) => (
+  <div style={{ display: "grid", gap: 16 }}>
     <div
       style={{
         background: "#FFFFFF",
@@ -1673,29 +1607,95 @@ const NOTION_EXERCISE_PAGE_URL =
           marginBottom: 12,
         }}
       >
-        <div style={{ fontWeight: 700, color: P.plum }}>Thư mục Google Drive học liệu</div>
+        <div>
+          <div style={{ fontWeight: 700, color: P.plum }}>Notion bài tập học viên</div>
+          <a
+            href={NOTION_EXERCISE_PAGE_URL}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: P.deep, fontSize: 14, wordBreak: "break-all" }}
+          >
+            {NOTION_EXERCISE_PAGE_URL}
+          </a>
+        </div>
         <a
-          href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID}`}
+          href={NOTION_EXERCISE_PAGE_URL}
           target="_blank"
           rel="noreferrer"
-          style={{ color: P.deep, fontWeight: 600, fontSize: 14 }}
+          style={{
+            ...btnMain,
+            padding: "8px 14px",
+            fontSize: 13,
+            textDecoration: "none",
+          }}
         >
-          Mở Drive trong tab mới
+          Mở Notion bài tập
         </a>
       </div>
-      <iframe
-        src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID}#grid`}
-        title="Google Drive học liệu"
-        width="100%"
-        height="480"
-        frameBorder="0"
-        style={{ display: "block", width: "100%", height: 480, background: "#FFFFFF" }}
-      />
-    </div>
-  )}
-</div>
-  );
 
+      <div
+        style={{
+          position: "relative",
+          borderRadius: 16,
+          overflow: "hidden",
+          border: `1.5px solid ${P.pink}`,
+          background: "#FFFFFF",
+        }}
+      >
+        <iframe
+          src={NOTION_EXERCISE_EMBED_URL}
+          title={title || "Notion bài tập Lylia Chinese"}
+          width="100%"
+          height="600"
+          frameBorder="0"
+          allowFullScreen
+          style={{ display: "block", width: "100%", height: 600, background: "#FFFFFF" }}
+        />
+      </div>
+    </div>
+
+    {(PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID) && (
+      <div
+        style={{
+          background: "#FFFFFF",
+          border: `1px solid ${P.border}`,
+          borderRadius: 16,
+          padding: 16,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ fontWeight: 700, color: P.plum }}>Thư mục Google Drive học liệu</div>
+          <a
+            href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: P.deep, fontWeight: 600, fontSize: 14 }}
+          >
+            Mở Drive trong tab mới
+          </a>
+        </div>
+        <iframe
+          src={`https://drive.google.com/embeddedfolderview?id=${PRIVATE_DRIVE_ID || PUBLIC_DRIVE_ID}#grid`}
+          title="Google Drive học liệu"
+          width="100%"
+          height="480"
+          frameBorder="0"
+          style={{ display: "block", width: "100%", height: 480, background: "#FFFFFF" }}
+        />
+      </div>
+    )}
+  </div>
+);
+  
   const renderShiftPoolBadge = (shift) => {
     const queue = waitlistByShift[shift.id] || [];
     const tQueue = trialByShift[shift.id] || [];
