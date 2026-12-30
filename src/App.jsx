@@ -494,6 +494,53 @@ export default function App() {
     } catch {}
   }, [flashcards]);
 
+  async function syncFlashcardsToServer(nextDecks, nextCards) {
+    try {
+      localStorage.setItem("lylia_decks_v1", JSON.stringify(nextDecks));
+      localStorage.setItem("lylia_flashcards_v1", JSON.stringify(nextCards));
+    } catch {}
+
+    if (!isVerifiedAdmin || !adminToken) return;
+    try {
+      const res = await fetch(`${ADMIN_API_URL}/flashcards`, {
+        method: "PUT",
+        headers: adminHeaders(),
+        body: JSON.stringify({ decks: nextDecks, cards: nextCards }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.warn("Đồng bộ flashcards lỗi:", err?.error || res.status);
+      }
+    } catch (e) {
+      console.warn("Không gọi được PUT /api/flashcards:", e);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${ADMIN_API_URL}/flashcards`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const serverDecks = Array.isArray(data?.decks) ? data.decks : [];
+        const serverCards = Array.isArray(data?.cards) ? data.cards : [];
+        if (serverDecks.length > 0 || serverCards.length > 0) {
+          setDecks(serverDecks);
+          setFlashcards(serverCards);
+          try {
+            localStorage.setItem("lylia_decks_v1", JSON.stringify(serverDecks));
+            localStorage.setItem("lylia_flashcards_v1", JSON.stringify(serverCards));
+          } catch {}
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -709,7 +756,7 @@ export default function App() {
     );
   }
 
-  function handleBulkGridSubmit(e) {
+function handleBulkGridSubmit(e) {
     e.preventDefault();
     const validRows = bulkRows.filter((r) => r.hanzi.trim() && r.meaning.trim());
     if (!validRows.length) return setFcNotice("Nhập ít nhất 1 hàng có Chữ Hán và Nghĩa.");
@@ -724,7 +771,9 @@ export default function App() {
       example: r.example.trim(),
       learned: false,
     }));
-    setFlashcards((prev) => [...items, ...prev]);
+    const nextCards = [...items, ...flashcards];
+    setFlashcards(nextCards);
+    syncFlashcardsToServer(decks, nextCards);
     setFcLevelFilter(targetDeck?.level || "HSK 1");
     setFcDeckFilter(targetDeck?.id || "ALL");
     setBulkRows([
@@ -751,7 +800,9 @@ export default function App() {
       unit,
       title: titleText,
     };
-    setDecks((prev) => [newDeck, ...prev]);
+    const nextDecks = [newDeck, ...decks];
+    setDecks(nextDecks);
+    syncFlashcardsToServer(nextDecks, flashcards);
     setFcLevelFilter(newDeckLevel);
     setFcDeckFilter(newDeck.id);
     setFcTargetDeckId(newDeck.id);
@@ -777,7 +828,9 @@ export default function App() {
       example: fcExample.trim(),
       learned: false,
     };
-    setFlashcards((prev) => [item, ...prev]);
+    const nextCards = [item, ...flashcards];
+    setFlashcards(nextCards);
+    syncFlashcardsToServer(decks, nextCards);
     setFcLevelFilter(item.level);
     setFcDeckFilter(item.deckId);
     setFcHanzi("");
@@ -791,23 +844,26 @@ export default function App() {
   }
 
   function handleToggleLearned(id) {
-    setFlashcards((prev) => prev.map((f) => (f.id === id ? { ...f, learned: !f.learned } : f)));
+    const nextCards = flashcards.map((f) => (f.id === id ? { ...f, learned: !f.learned } : f));
+    setFlashcards(nextCards);
+    syncFlashcardsToServer(decks, nextCards);
   }
   function handleDeleteFlashcard(id) {
-    setFlashcards((prev) => prev.filter((f) => f.id !== id));
+    const nextCards = flashcards.filter((f) => f.id !== id);
+    setFlashcards(nextCards);
+    syncFlashcardsToServer(decks, nextCards);
     setFcIndex(0);
     setFcFlipped(false);
     setFcNotice("Đã xóa thẻ.");
   }
   function handleShuffleFlashcards() {
-    setFlashcards((prev) => {
-      const copy = [...prev];
-      for (let i = copy.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    });
+    const copy = [...flashcards];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    setFlashcards(copy);
+    syncFlashcardsToServer(decks, copy);
     setFcIndex(0);
     setFcFlipped(false);
     setFcNotice("Đã trộn thứ tự bộ thẻ.");
