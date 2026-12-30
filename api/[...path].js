@@ -1,9 +1,11 @@
 import crypto from "crypto";
 
-const SUPABASE_URL =
+const RAW_SUPABASE_URL =
   process.env.SUPABASE_URL ||
   process.env.VITE_SUPABASE_URL ||
   "https://sbuiezdkmvayorxyekij.supabase.co";
+const SUPABASE_URL = RAW_SUPABASE_URL.replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
+
 const SUPABASE_ANON_KEY =
   process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -31,19 +33,25 @@ async function readBody(req) {
 }
 
 async function sbRest(path, { method = "GET", body, prefer } = {}) {
-  if (!SUPABASE_SERVICE_ROLE_KEY) {
+  const key = (SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY).trim();
+  if (!key) {
     throw new Error("Thiếu SUPABASE_SERVICE_ROLE_KEY trên Vercel.");
   }
+
+  const isJwt = key.startsWith("eyJ");
+  const headers = {
+    apikey: key,
+    ...(isJwt ? { Authorization: `Bearer ${key}` } : {}),
+    "Content-Type": "application/json",
+    ...(prefer ? { Prefer: prefer } : {}),
+  };
+
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-      "Content-Type": "application/json",
-      ...(prefer ? { Prefer: prefer } : {}),
-    },
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
   const text = await res.text();
   let parsed = null;
   try {
@@ -51,6 +59,7 @@ async function sbRest(path, { method = "GET", body, prefer } = {}) {
   } catch {
     parsed = text;
   }
+
   if (!res.ok) {
     const err = new Error(parsed?.message || `Supabase REST lỗi ${res.status}`);
     err.status = res.status;
@@ -63,19 +72,22 @@ async function verifyAdmin(req) {
   const auth = req.headers.authorization || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token) return { ok: false, error: "Thiếu token đăng nhập admin." };
-  if (!SUPABASE_ANON_KEY) {
-    return { ok: false, error: "Thiếu SUPABASE_ANON_KEY trên Vercel." };
+
+  const apiKey = (SUPABASE_ANON_KEY || SUPABASE_SERVICE_ROLE_KEY).trim();
+  if (!apiKey) {
+    return { ok: false, error: "Thiếu VITE_SUPABASE_ANON_KEY trên Vercel." };
   }
 
   const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: {
-      apikey: SUPABASE_ANON_KEY,
+      apikey: apiKey,
       Authorization: `Bearer ${token}`,
     },
   });
   if (!res.ok) {
     return { ok: false, error: "Token admin hết hạn hoặc không hợp lệ." };
   }
+
   const user = await res.json().catch(() => null);
   const email = (user?.email || "").toLowerCase();
   if (!email) return { ok: false, error: "Không đọc được email admin." };
@@ -238,177 +250,3 @@ export default async function handler(req, res) {
 
     if (req.method === "POST" && route === "student/access") {
       const body = await readBody(req);
-      const email = String(body.email || "").trim().toLowerCase();
-      const code = String(body.code || "").trim().toUpperCase();
-      if (!email && !code) {
-        return json(res, 400, { authorized: false, error: "Nhập email hoặc mã học viên." });
-      }
-      const filter = email
-        ? `student_access?email=eq.${encodeURIComponent(email)}&active=eq.true`
-        : `student_access?code=eq.${encodeURIComponent(code)}&active=eq.true`;
-      const rows = await sbRest(filter);
-      const row = rows?.[0];
-      if (!row) {
-        return json(res, 403, {
-          authorized: false,
-          error: "Email hoặc mã học viên chưa được cấp quyền.",
-        });
-      }
-      if (code && row.code && row.code.toUpperCase() !== code) {
-        return json(res, 403, { authorized: false, error: "Mã học viên không khớp." });
-      }
-      const token = signStudentToken({
-        email: row.email,
-        courseId: row.course_id,
-        deckId: row.deck_id,
-        exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
-      });
-      return json(res, 200, {
-        authorized: true,
-        email: row.email,
-        code: row.code || code,
-        courseId: row.course_id,
-        deckId: row.deck_id,
-        token,
-      });
-    }
-
-    if (route === "admin/student-access" || parts.slice(0, 2).join("/") === "admin/student-access") {
-      const admin = await verifyAdmin(req);
-      if (!admin.ok) return json(res, 401, { error: admin.error });
-
-      if (req.method === "GET") {
-        const rows = await sbRest("student_access?active=eq.true&order=updated_at.desc");
-        const items = (rows || []).map((r) => ({
-          email: r.email,
-          code: r.code,
-          courseId: r.course_id,
-          deckId: r.deck_id,
-          addedAt: r.added_at,
-        }));
-        return json(res, 200, { items });
-      }
-
-      if (req.method === "POST") {
-        const body = await readBody(req);
-        const email = String(body.email || "").trim().toLowerCase();
-        if (!email) return json(res, 400, { error: "Thiếu email học viên." });
-        const item = {
-          email,
-          code: String(body.code || "").trim().toUpperCase(),
-          course_id: String(body.courseId || "hsk1"),
-          deck_id: String(body.deckId || "ALL"),
-          added_at: String(body.addedAt || new Date().toLocaleDateString("vi-VN")),
-          active: true,
-          updated_at: new Date().toISOString(),
-        };
-        await sbRest("student_access?on_conflict=email", {
-          method: "POST",
-          prefer: "resolution=merge-duplicates,return=representation",
-          body: item,
-        });
-        return json(res, 200, {
-          ok: true,
-          item: {
-            email: item.email,
-            code: item.code,
-            courseId: item.course_id,
-            deckId: item.deck_id,
-            addedAt: item.added_at,
-          },
-        });
-      }
-
-      if (req.method === "DELETE" && parts[2]) {
-        const target = decodeURIComponent(parts[2]).trim().toLowerCase();
-        await sbRest(`student_access?email=eq.${encodeURIComponent(target)}`, {
-          method: "DELETE",
-        });
-        return json(res, 200, { ok: true });
-      }
-    }
-
-    if (route === "admin/tuition" || parts.slice(0, 2).join("/") === "admin/tuition") {
-      const admin = await verifyAdmin(req);
-      if (!admin.ok) return json(res, 401, { error: admin.error });
-
-      if (req.method === "GET") {
-        const rows = await sbRest("tuition_records?order=created_at.desc");
-        const items = (rows || []).map((r) => ({
-          id: r.id,
-          studentName: r.student_name,
-          phone: r.phone,
-          subject: r.subject,
-          planType: r.plan_type,
-          totalFee: Number(r.total_fee || 0),
-          paidAmount: Number(r.paid_amount || 0),
-          sessionsDone: Number(r.sessions_done || 0),
-          sessionsTotal: Number(r.sessions_total || 15),
-          sessionsPerWeek: Number(r.sessions_per_week || 2),
-          feePerSession: Number(r.fee_per_session || 0),
-          cycleLabel: r.cycle_label,
-          note: r.note,
-          updatedAt: r.updated_at,
-        }));
-        return json(res, 200, { items });
-      }
-
-      if (req.method === "POST") {
-        const r = await readBody(req);
-        const row = {
-          id: String(r.id || `HV-${Date.now().toString().slice(-5)}`),
-          student_name: String(r.studentName || "").trim(),
-          phone: String(r.phone || "").trim(),
-          subject: String(r.subject || "HSK 1"),
-          plan_type: String(r.planType || "two_installments"),
-          total_fee: Number(r.totalFee || 0),
-          paid_amount: Number(r.paidAmount || 0),
-          sessions_done: Number(r.sessionsDone || 0),
-          sessions_total: Number(r.sessionsTotal || 15),
-          sessions_per_week: Number(r.sessionsPerWeek || 2),
-          fee_per_session: Number(r.feePerSession || 0),
-          cycle_label: String(r.cycleLabel || ""),
-          note: String(r.note || ""),
-          updated_at: String(r.updatedAt || new Date().toLocaleDateString("vi-VN")),
-        };
-        await sbRest("tuition_records?on_conflict=id", {
-          method: "POST",
-          prefer: "resolution=merge-duplicates,return=representation",
-          body: row,
-        });
-        return json(res, 200, { ok: true, id: row.id });
-      }
-
-      if (req.method === "DELETE" && parts[2]) {
-        await sbRest(`tuition_records?id=eq.${encodeURIComponent(parts[2])}`, {
-          method: "DELETE",
-        });
-        return json(res, 200, { ok: true });
-      }
-    }
-
-    if (req.method === "PUT" && route === "admin/planner") {
-      const admin = await verifyAdmin(req);
-      if (!admin.ok) return json(res, 401, { error: admin.error });
-      const body = await readBody(req);
-      if (!body.key) return json(res, 400, { error: "Thiếu key ô lịch." });
-      await sbRest("planner_cells?on_conflict=cell_key", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates,return=representation",
-        body: {
-          cell_key: String(body.key),
-          entry: body.entry || {},
-          updated_at: new Date().toISOString(),
-        },
-      });
-      return json(res, 200, { ok: true });
-    }
-
-    return json(res, 404, { error: "Endpoint không tồn tại." });
-  } catch (err) {
-    return json(res, err?.status || 500, {
-      ok: false,
-      error: err?.message || "Lỗi máy chủ nội bộ.",
-    });
-  }
-}
