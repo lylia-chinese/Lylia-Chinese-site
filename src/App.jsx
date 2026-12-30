@@ -19,6 +19,7 @@ const P = {
   pastel: "#F5DCE8",
   pink: "#EABBD2",
   deep: "#C77F9F",
+  plum: "#5B4A57",
   white: "#FFFFFF",
   bg: "#FFF8FB",
   blue: "#DCECF5",
@@ -97,10 +98,17 @@ function createInitialSchedule() {
 }
 
 const COURSES = [
-  { id: "hsk1", label: "HSK 1", sessions: 15, groupFee: 1800000, oneFee: 2450000, code: "LYLIA-HSK1", sum: "Pinyin, thanh điệu & mẫu câu nền tảng" },
-  { id: "hsk2", label: "HSK 2", sessions: 20, groupFee: 2300000, oneFee: 3100000, code: "LYLIA-HSK2", sum: "Mở rộng mẫu câu đời sống & phản xạ" },
-  { id: "hsk3", label: "HSK 3", sessions: 35, groupFee: 3500000, oneFee: 4750000, code: "LYLIA-HSK3", sum: "Tường thuật, học tập & viết đoạn cơ bản" },
-  { id: "hsk4", label: "HSK 4", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc" },
+  { id: "hsk1", label: "HSK 1", edition: "Phiên bản 3.0 · 15 buổi", sessions: 15, groupFee: 1800000, oneFee: 2450000, code: "LYLIA-HSK1", sum: "Pinyin, thanh điệu & mẫu câu nền tảng" },
+  { id: "hsk2", label: "HSK 2", edition: "Phiên bản 3.0 · 20 buổi", sessions: 20, groupFee: 2300000, oneFee: 3100000, code: "LYLIA-HSK2", sum: "Mở rộng mẫu câu đời sống & phản xạ" },
+  { id: "hsk3", label: "HSK 3", edition: "Phiên bản 3.0 · 35 buổi", sessions: 35, groupFee: 3500000, oneFee: 4750000, code: "LYLIA-HSK3", sum: "Tường thuật, học tập & viết đoạn cơ bản" },
+  { id: "hsk4", label: "HSK 4", edition: "Phiên bản 3.0 · Cập nhật sau", sessions: 45, groupFee: 4500000, oneFee: 6100000, code: "LYLIA-HSK4", sum: "Lập luận, đọc hiểu sâu & bứt tốc" },
+];
+
+const SAMPLE_WORDS = [
+  { hanzi: "你好", pinyin: "nǐ hǎo", meaning: "Xin chào" },
+  { hanzi: "谢谢", pinyin: "xièxie", meaning: "Cảm ơn" },
+  { hanzi: "学习", pinyin: "xuéxí", meaning: "Học tập" },
+  { hanzi: "朋友", pinyin: "péngyou", meaning: "Bạn bè" },
 ];
 
 const HSK_HUBS = [
@@ -136,12 +144,12 @@ const HSK_HUBS = [
 
 const COMBO = {
   id: "combo-hsk1-3",
-  label: "Gói HSK 1–3",
+  label: "Gói liên cấp HSK1–HSK3",
   sessions: 70,
-  breakdown: "HSK1 15 buổi, HSK2 20 buổi, HSK3 35 buổi",
-  groupFee: 5900000,
-  oneFee: 8000000,
-  saveGroup: 1700000,
+  breakdown: "70 buổi · giá ưu đãi",
+  groupFee: 6500000,
+  oneFee: 8200000,
+  saveGroup: 1100000,
   code: "LYLIA-HSK13",
 };
 
@@ -224,6 +232,7 @@ const NAV = [
 ];
 
 const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")} VNĐ`;
+const feeShort = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
 const readHash = () => {
   const [route = "home", param = ""] = window.location.hash.replace(/^#\/?/, "").split("/");
   return { route: route || "home", param };
@@ -419,6 +428,17 @@ export default function App() {
     window.location.hash = p ? `#/${r}/${p}` : `#/${r}`;
     setNav({ route: r, param: p });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const scrollToHomePricing = () => {
+    if (route !== "home") {
+      go("home");
+      setTimeout(() => {
+        document.getElementById("home-pricing")?.scrollIntoView({ behavior: "smooth" });
+      }, 60);
+    } else {
+      document.getElementById("home-pricing")?.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   const dayShifts = scheduleByDay[activeDay] || [];
@@ -1079,18 +1099,7 @@ export default function App() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ fontSize: 12, color: P.soft, fontWeight: 600 }}>Chú thích màu pastel:</span>
           {Object.values(COURSE_PASTEL_STYLES).map((item) => (
-            <span
-              key={item.label}
-              style={{
-                padding: "4px 10px",
-                borderRadius: 999,
-                fontSize: 11.5,
-                fontWeight: 700,
-                background: item.bg,
-                color: item.text,
-                border: `1px solid ${item.border}`,
-              }}
-            >
+            <span key={item.label} style={{ padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, background: item.bg, color: item.text, border: `1px solid ${item.border}` }}>
               {item.label}
             </span>
           ))}
@@ -1139,16 +1148,7 @@ export default function App() {
                         }}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
-                          <span
-                            style={{
-                              fontSize: 10.5,
-                              fontWeight: 700,
-                              padding: "2px 6px",
-                              borderRadius: 999,
-                              background: hasContent ? pastel.badgeBg : "#F5F2F4",
-                              color: hasContent ? pastel.text : P.soft,
-                            }}
-                          >
+                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: hasContent ? pastel.badgeBg : "#F5F2F4", color: hasContent ? pastel.text : P.soft }}>
                             {levelKey}
                           </span>
                           <span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span>
@@ -1326,9 +1326,7 @@ export default function App() {
                     <td style={{ padding: "11px 12px", fontWeight: 600 }}>{r.subject}</td>
                     <td style={{ padding: "11px 12px" }}>
                       <div>{planLabel}</div>
-                      {isMonthly && spw > 0 && (
-                        <div style={{ fontSize: 11, color: P.soft }}>{spw} buổi/tuần → {monthlyEst} buổi/tháng</div>
-                      )}
+                      {isMonthly && spw > 0 && <div style={{ fontSize: 11, color: P.soft }}>{spw} buổi/tuần → {monthlyEst} buổi/tháng</div>}
                     </td>
                     <td style={{ padding: "11px 12px" }}>
                       <div><b>{r.sessionsDone}</b>/{r.sessionsTotal} buổi</div>
@@ -1337,9 +1335,7 @@ export default function App() {
                       </button>
                     </td>
                     <td style={{ padding: "11px 12px" }}>
-                      <div style={{ fontWeight: 700, color: P.ink }}>
-                        {isMonthly ? `Tạm tính: ${vnd(expected)}` : `Tổng: ${vnd(expected)}`}
-                      </div>
+                      <div style={{ fontWeight: 700, color: P.ink }}>{isMonthly ? `Tạm tính: ${vnd(expected)}` : `Tổng: ${vnd(expected)}`}</div>
                       <div style={{ fontSize: 11, color: P.availText }}>Đã thu: {vnd(paid)}</div>
                     </td>
                     <td style={{ padding: "11px 12px", fontWeight: 700, color: remaining > 0 ? "#A62626" : "#2E7D32" }}>
@@ -1375,16 +1371,226 @@ export default function App() {
     );
   };
 
+  const renderHomeLanding = () => (
+    <div style={{ display: "grid", gap: 0 }}>
+      {/* HERO */}
+      <section
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          background:
+            "radial-gradient(circle at 12% 35%, rgba(220,236,245,0.75) 0%, rgba(220,236,245,0) 42%), radial-gradient(circle at 90% 18%, rgba(245,220,232,0.85) 0%, rgba(245,220,232,0) 45%), linear-gradient(180deg, #FFFFFF 0%, #FFF9FC 100%)",
+          padding: "76px 24px 88px",
+        }}
+      >
+        <div style={{ maxWidth: 960, margin: "0 auto" }}>
+          <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 18 }}>
+            LỚP TIẾNG TRUNG · HSK 3.0
+          </div>
+          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(38px, 6.2vw, 64px)", lineHeight: 1.12, color: P.plum, fontWeight: 500, maxWidth: 680 }}>
+            Chào mừng bạn đến với <em style={{ fontStyle: "italic", fontWeight: 400 }}>Lylia Chinese</em>
+          </h1>
+          <p style={{ margin: "22px 0 30px", color: P.soft, fontSize: 16, lineHeight: 1.75, maxWidth: 520 }}>
+            Hành trình chinh phục tiếng Trung bắt đầu từ những bước nhỏ. Lylia Chinese đồng hành cùng bạn xây dựng nền tảng vững chắc, phát triển kỹ năng ngôn ngữ và tự tin sử dụng tiếng Trung.
+          </p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={scrollToHomePricing}
+              style={{
+                padding: "13px 26px",
+                borderRadius: 999,
+                border: "none",
+                background: P.plum,
+                color: P.white,
+                fontWeight: 600,
+                fontSize: 14,
+                cursor: "pointer",
+                boxShadow: "0 10px 24px rgba(91,74,87,0.18)",
+              }}
+            >
+              Khám phá khóa học
+            </button>
+            <button
+              type="button"
+              onClick={() => go("schedule")}
+              style={{
+                padding: "13px 22px",
+                borderRadius: 999,
+                border: `1px solid ${P.pink}`,
+                background: "rgba(255,255,255,0.85)",
+                color: P.plum,
+                fontWeight: 600,
+                fontSize: 14,
+                cursor: "pointer",
+              }}
+            >
+              Xem lịch học
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* SLOGAN */}
+      <section style={{ background: P.white, padding: "88px 24px", textAlign: "center", borderTop: `1px solid #F7ECF1` }}>
+        <div style={{ maxWidth: 780, margin: "0 auto" }}>
+          <div style={{ fontSize: 11, letterSpacing: 2.6, color: P.soft, fontWeight: 600, marginBottom: 18 }}>SLOGAN</div>
+          <div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: "clamp(28px, 4.6vw, 46px)", color: P.plum, fontWeight: 500, letterSpacing: 1.5 }}>
+            学好中文，遇见更好的自己。
+          </div>
+          <div style={{ marginTop: 18, fontSize: 14, color: P.soft, fontStyle: "italic" }}>
+            Xué hǎo Zhōngwén, yùjiàn gèng hǎo de zìjǐ.
+          </div>
+          <div style={{ marginTop: 6, fontSize: 14, color: P.soft }}>
+            Học tốt tiếng Trung, gặp gỡ phiên bản tốt hơn của chính mình.
+          </div>
+        </div>
+      </section>
+
+      {/* KHÓA HỌC & HỌC PHÍ */}
+      <section id="home-pricing" style={{ background: "#FAF0F5", padding: "84px 24px" }}>
+        <div style={{ maxWidth: 1020, margin: "0 auto" }}>
+          <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 12 }}>
+            KHÓA HỌC & HỌC PHÍ
+          </div>
+          <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(28px, 4vw, 38px)", color: P.plum, fontWeight: 500 }}>
+            Bốn cấp độ, một lộ trình rõ ràng
+          </h2>
+          <p style={{ margin: "10px 0 32px", color: P.soft, fontSize: 15 }}>
+            Chọn lớp nhóm 3–5 người hoặc học riêng 1–1, theo từng cấp HSK hoặc gói liên cấp.
+          </p>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(215px, 1fr))", gap: 16 }}>
+            {COURSES.map((c) => (
+              <div
+                key={c.id}
+                onClick={() => { setSelectedId(c.id); go("register-course"); }}
+                style={{
+                  background: P.white,
+                  borderRadius: 20,
+                  padding: "24px 22px",
+                  border: `1px solid ${P.border}`,
+                  boxShadow: "0 10px 28px rgba(199,127,159,0.08)",
+                  cursor: "pointer",
+                  display: "grid",
+                  gap: 14,
+                }}
+              >
+                <div>
+                  <div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum, fontWeight: 500 }}>{c.label}</div>
+                  <div style={{ fontSize: 12, color: P.soft, marginTop: 4 }}>{c.edition}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: P.soft }}>Nhóm 3–5 người</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: P.plum, marginTop: 2 }}>{feeShort(c.groupFee)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: P.soft }}>Học riêng 1–1</div>
+                  <div style={{ fontSize: 16, fontWeight: 600, color: P.ink, marginTop: 2 }}>{feeShort(c.oneFee)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* GÓI LIÊN CẤP HSK1–HSK3 */}
+          <div
+            onClick={() => { setSelectedId(COMBO.id); go("register-course"); }}
+            style={{
+              marginTop: 18,
+              borderRadius: 20,
+              padding: "26px 30px",
+              background: "linear-gradient(90deg, #F3DFE9 0%, #ECD5E1 100%)",
+              border: `1px solid ${P.pink}`,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 18,
+              cursor: "pointer",
+            }}
+          >
+            <div>
+              <div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum, fontWeight: 500 }}>
+                {COMBO.label}
+              </div>
+              <div style={{ fontSize: 13, color: P.soft, marginTop: 4 }}>
+                {COMBO.breakdown}
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 24, fontWeight: 700, color: P.plum }}>{feeShort(COMBO.groupFee)}</span>
+              <span style={{ fontSize: 12, color: P.soft }}>nhóm 3–5</span>
+              <span style={{ color: P.pink }}>·</span>
+              <span style={{ fontSize: 20, fontWeight: 600, color: P.ink }}>{feeShort(COMBO.oneFee)}</span>
+              <span style={{ fontSize: 12, color: P.soft }}>1–1</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* MỘT CHÚT TIẾNG TRUNG */}
+      <section style={{ background: "#F7EDF2", padding: "84px 24px", borderTop: `1px solid #EFE1E8` }}>
+        <div style={{ maxWidth: 1020, margin: "0 auto" }}>
+          <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 12 }}>
+            MỘT CHÚT TIẾNG TRUNG
+          </div>
+          <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(28px, 4vw, 38px)", color: P.plum, fontWeight: 500 }}>
+            Chữ Hán, pinyin và nghĩa tiếng Việt — luôn rõ ràng
+          </h2>
+          <p style={{ margin: "10px 0 32px", color: P.soft, fontSize: 15 }}>
+            Vài từ minh họa cách bài học được trình bày, không phải giáo trình chính thức.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
+            {SAMPLE_WORDS.map((w) => (
+              <div
+                key={w.hanzi}
+                style={{
+                  background: P.white,
+                  borderRadius: 20,
+                  padding: "28px 20px",
+                  textAlign: "center",
+                  border: `1px solid ${P.border}`,
+                  boxShadow: "0 8px 24px rgba(199,127,159,0.06)",
+                }}
+              >
+                <div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: 34, color: P.plum, fontWeight: 500 }}>
+                  {w.hanzi}
+                </div>
+                <div style={{ marginTop: 10, fontSize: 14, color: P.soft, fontStyle: "italic" }}>{w.pinyin}</div>
+                <div style={{ marginTop: 4, fontSize: 13, color: P.ink }}>{w.meaning}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer style={{ background: "#F4E8EE", borderTop: `1px solid ${P.border}`, padding: "28px 24px" }}>
+        <div style={{ maxWidth: 1020, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+          <div>
+            <div style={{ fontFamily: '"Playfair Display", serif', fontSize: 13, letterSpacing: 2.2, color: P.plum }}>LYLIA CHINESE</div>
+            <div style={{ fontSize: 11, color: P.soft, marginTop: 2 }}>莉莉中文</div>
+          </div>
+          <div style={{ textAlign: "right", fontSize: 12, color: P.soft }}>
+            <div style={{ color: P.plum, fontWeight: 500 }}>学好中文，遇见更好的自己。</div>
+            <div>Học tốt tiếng Trung, gặp gỡ phiên bản tốt hơn của chính mình.</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+
   return (
     <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.pastel} 45%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.95)", borderBottom: `1px solid ${P.border}` }}>
+      <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(8px)", borderBottom: `1px solid ${P.border}` }}>
         <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer" }}>
-            <strong style={{ fontFamily: '"Playfair Display", serif', fontSize: 17 }}>LYLIA CHINESE</strong> <span style={{ color: P.deep }}>莉莉中文</span>
+          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
+            <div style={{ fontFamily: '"Playfair Display", serif', fontSize: 15, letterSpacing: 2, color: P.plum, fontWeight: 600 }}>LYLIA CHINESE</div>
+            <div style={{ fontSize: 10, color: P.soft }}>莉莉中文</div>
           </button>
           <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {NAV.map(([r, l]) => (
-              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.ink : P.soft, fontWeight: route === r ? 600 : 500 }}>{l}</button>
+              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.plum : P.soft, fontWeight: route === r ? 600 : 500, fontSize: 13 }}>{l}</button>
             ))}
             {isVerifiedAdmin && (
               <>
@@ -1397,175 +1603,180 @@ export default function App() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 64px", display: "grid", gap: 22 }}>
-        {route === "home" && (
-          <>
-            <section style={{ ...card, textAlign: "center" }}>
-              <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', fontSize: "clamp(30px,5vw,44px)" }}>Chinh phục tiếng Trung cùng Lylia</h1>
-              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-                <button type="button" onClick={() => go("schedule")} style={btnMain}>Xem lịch học & ghép nhóm</button>
-                <button type="button" onClick={() => go("materials")} style={btnSub}>Kho tài liệu HSK 1–4</button>
+      {route === "home" ? (
+        <main>{renderHomeLanding()}</main>
+      ) : (
+        <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 64px", display: "grid", gap: 22 }}>
+          {route === "schedule" && renderScheduleSection()}
+          {route === "admin-planner" && renderAdminPlannerPage()}
+          {route === "admin-tuition" && renderAdminTuitionPage()}
+
+          {route === "courses" && (
+            <section style={{ display: "grid", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+                {COURSES.map((c) => (
+                  <div key={c.id} style={card}>
+                    <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
+                    <div style={{ fontSize: 13, color: P.soft }}>{c.edition}</div>
+                    <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
+                    <div style={{ fontSize: 13, marginBottom: 10 }}>Nhóm: <b>{feeShort(c.groupFee)}</b> · 1–1: <b>{feeShort(c.oneFee)}</b></div>
+                    <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
+                  </div>
+                ))}
+              </div>
+              <div style={{ ...card, background: "#F3DFE9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <strong style={{ fontSize: 18, color: P.plum }}>{COMBO.label}</strong>
+                  <div style={{ fontSize: 13, color: P.soft }}>{COMBO.breakdown}</div>
+                </div>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                  <span>Nhóm 3–5: <b>{feeShort(COMBO.groupFee)}</b> · 1–1: <b>{feeShort(COMBO.oneFee)}</b></span>
+                  <button type="button" onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={btnMain}>Đăng ký gói</button>
+                </div>
               </div>
             </section>
-            {renderScheduleSection()}
-          </>
-        )}
+          )}
 
-        {route === "schedule" && renderScheduleSection()}
-        {route === "admin-planner" && renderAdminPlannerPage()}
-        {route === "admin-tuition" && renderAdminTuitionPage()}
+          {route === "course" && (
+            <section style={card}>
+              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{detail.label} ({detail.edition})</h1>
+              <p style={{ color: P.soft }}>{detail.sum}</p>
+              <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
+              <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
+            </section>
+          )}
 
-        {route === "courses" && (
-          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-            {COURSES.map((c) => (
-              <div key={c.id} style={card}>
-                <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
-                <div style={{ fontSize: 13, color: P.soft }}>{c.sessions} buổi cố định</div>
-                <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
-                <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
+          {route === "tutor" && (
+            <section style={card}>
+              <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+                {avatarOk && <img src="/lylia-avatar.jpg" alt="Gia sư Lylia" onError={() => setAvatarOk(false)} style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }} />}
+                <div>
+                  <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
+                  <p style={{ color: P.soft, margin: 0 }}>LYLIA CHINESE · Đồng hành từ HSK1 đến HSK4</p>
+                </div>
               </div>
-            ))}
-          </section>
-        )}
+            </section>
+          )}
 
-        {route === "course" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>{detail.label} ({detail.sessions} buổi)</h1>
-            <p style={{ color: P.soft }}>{detail.sum}</p>
-            <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
-            <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
-          </section>
-        )}
+          {route === "materials" && (
+            <section style={{ ...card, display: "grid", gap: 18, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE · HSK 1–4</span>
+                  <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28 }}>Kho học liệu & Bài tập</h1>
+                  <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Bản embed Notion đang bị khóa đổi Light nên web hiển thị thẻ sáng đồng bộ để mở tab Notion sạch sẽ.</p>
+                </div>
+                <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {HSK_HUBS.map((h) => (
+                  <button key={h.level} type="button" onClick={() => setSelectedHubLevel(h.level)} style={{ padding: "8px 16px", borderRadius: 999, border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`, background: selectedHubLevel === h.level ? P.deep : P.white, color: selectedHubLevel === h.level ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{h.level}</button>
+                ))}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span>
+                  <strong style={{ fontSize: 15 }}>{activeHub.level} · {activeHub.title}</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>{activeHub.slideNote}</span>
+                </div>
+                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>BÀI TẬP & ĐÁP ÁN</span>
+                  <strong style={{ fontSize: 15 }}>Luyện theo kỹ năng</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>{activeHub.exerciseNote}</span>
+                </div>
+                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>ĐỀ THI & DẠNG ĐỀ</span>
+                  <strong style={{ fontSize: 15 }}>Bộ đề kiểm tra</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span>
+                </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}>
+                <div style={{ fontSize: 13, color: P.soft }}>Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a></div>
+                <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a>
+              </div>
+            </section>
+          )}
 
-        {route === "tutor" && (
-          <section style={card}>
-            <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-              {avatarOk && <img src="/lylia-avatar.jpg" alt="Gia sư Lylia" onError={() => setAvatarOk(false)} style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }} />}
-              <div>
-                <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif' }}>Giới thiệu gia sư</h1>
-                <p style={{ color: P.soft, margin: 0 }}>LYLIA CHINESE · Đồng hành từ HSK1 đến HSK4</p>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {route === "materials" && (
-          <section style={{ ...card, display: "grid", gap: 18, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-              <div>
-                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE · HSK 1–4</span>
-                <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28 }}>Kho học liệu & Bài tập</h1>
-                <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Bản embed Notion đang bị khóa đổi Light nên web hiển thị thẻ sáng đồng bộ để mở tab Notion sạch sẽ.</p>
-              </div>
-              <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {HSK_HUBS.map((h) => (
-                <button key={h.level} type="button" onClick={() => setSelectedHubLevel(h.level)} style={{ padding: "8px 16px", borderRadius: 999, border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`, background: selectedHubLevel === h.level ? P.deep : P.white, color: selectedHubLevel === h.level ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{h.level}</button>
-              ))}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span>
-                <strong style={{ fontSize: 15 }}>{activeHub.level} · {activeHub.title}</strong>
-                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.slideNote}</span>
-              </div>
-              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>BÀI TẬP & ĐÁP ÁN</span>
-                <strong style={{ fontSize: 15 }}>Luyện theo kỹ năng</strong>
-                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.exerciseNote}</span>
-              </div>
-              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>ĐỀ THI & DẠNG ĐỀ</span>
-                <strong style={{ fontSize: 15 }}>Bộ đề kiểm tra</strong>
-                <span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span>
-              </div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}>
-              <div style={{ fontSize: 13, color: P.soft }}>Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a></div>
-              <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a>
-            </div>
-          </section>
-        )}
-
-        {route === "register-course" && (
-          <section style={card}>
-            <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
-            <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
-              <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select>
-              <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select>
-              <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
-              <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
-              <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
-              <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
-              <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: "#FFF8FB" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <strong style={{ fontSize: 13 }}>Chọn ca học (tối đa 3 ca/tuần) · Đã chọn: {selectedCourseShiftIds.length}/3</strong>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {courseShiftHistory.length > 0 && <button type="button" onClick={undoCourseShift} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.border}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Hoàn tác</button>}
-                    {selectedCourseShiftIds.length > 0 && <button type="button" onClick={clearCourseShifts} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Bỏ chọn tất cả</button>}
+          {route === "register-course" && (
+            <section style={card}>
+              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif' }}>Đăng ký khóa học</h1>
+              <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
+                <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select>
+                <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select>
+                <div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>Học phí dự kiến: {vnd(fee)}</div>
+                <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
+                <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
+                <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
+                <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
+                <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: "#FFF8FB" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <strong style={{ fontSize: 13 }}>Chọn ca học (tối đa 3 ca/tuần) · Đã chọn: {selectedCourseShiftIds.length}/3</strong>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {courseShiftHistory.length > 0 && <button type="button" onClick={undoCourseShift} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.border}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Hoàn tác</button>}
+                      {selectedCourseShiftIds.length > 0 && <button type="button" onClick={clearCourseShifts} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Bỏ chọn tất cả</button>}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {DAYS.map((d) => <button key={d.id} type="button" onClick={() => setActiveDay(d.id)} style={{ padding: "5px 10px", borderRadius: 999, border: `1px solid ${activeDay === d.id ? P.deep : P.border}`, background: activeDay === d.id ? P.deep : P.white, color: activeDay === d.id ? P.white : P.ink, fontSize: 12, cursor: "pointer" }}>{d.label}</button>)}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {(scheduleByDay[activeDay] || []).map((s) => {
+                      const isBooked = s.status !== "available";
+                      const isPicked = selectedCourseShiftIds.includes(s.id);
+                      const isMaxed = !isPicked && selectedCourseShiftIds.length >= 3;
+                      return (
+                        <button key={s.id} type="button" disabled={isBooked || isMaxed} onClick={() => toggleCourseShift(s.id)} style={{ padding: "7px 11px", borderRadius: 12, border: `1px solid ${isBooked ? P.border : isPicked ? P.deep : P.pink}`, background: isBooked ? P.bookedBg : isPicked ? P.pastel : P.white, color: isBooked ? P.bookedText : P.ink, fontSize: 12, cursor: isBooked || isMaxed ? "not-allowed" : "pointer", opacity: isMaxed ? 0.55 : 1 }}>
+                          {isBooked ? "🔒 " : isPicked ? "✓ " : ""}{s.name} ({s.start}–{s.end})
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {DAYS.map((d) => <button key={d.id} type="button" onClick={() => setActiveDay(d.id)} style={{ padding: "5px 10px", borderRadius: 999, border: `1px solid ${activeDay === d.id ? P.deep : P.border}`, background: activeDay === d.id ? P.deep : P.white, color: activeDay === d.id ? P.white : P.ink, fontSize: 12, cursor: "pointer" }}>{d.label}</button>)}
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
+                  <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
                 </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {(scheduleByDay[activeDay] || []).map((s) => {
-                    const isBooked = s.status !== "available";
-                    const isPicked = selectedCourseShiftIds.includes(s.id);
-                    const isMaxed = !isPicked && selectedCourseShiftIds.length >= 3;
-                    return (
-                      <button key={s.id} type="button" disabled={isBooked || isMaxed} onClick={() => toggleCourseShift(s.id)} style={{ padding: "7px 11px", borderRadius: 12, border: `1px solid ${isBooked ? P.border : isPicked ? P.deep : P.pink}`, background: isBooked ? P.bookedBg : isPicked ? P.pastel : P.white, color: isBooked ? P.bookedText : P.ink, fontSize: 12, cursor: isBooked || isMaxed ? "not-allowed" : "pointer", opacity: isMaxed ? 0.55 : 1 }}>
-                        {isBooked ? "🔒 " : isPicked ? "✓ " : ""}{s.name} ({s.start}–{s.end})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
-                <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
-              </div>
-            </form>
-            {msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}
-          </section>
-        )}
+              </form>
+              {msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}
+            </section>
+          )}
 
-        {route === "login" && (
-          <section style={{ ...card, maxWidth: 480 }}>
-            <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
-            <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-              <input required placeholder="Mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
-              <button type="submit" style={btnMain}>Vào khu vực học tập</button>
-            </form>
-            {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
-          </section>
-        )}
+          {route === "login" && (
+            <section style={{ ...card, maxWidth: 480 }}>
+              <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif' }}>Đăng nhập học viên</h1>
+              <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
+                <input required placeholder="Mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
+                <button type="submit" style={btnMain}>Vào khu vực học tập</button>
+              </form>
+              {loginErr && <p style={{ color: "#A62626" }}>{loginErr}</p>}
+            </section>
+          )}
 
-        {route === "portal" && (
-          <section style={{ ...card, display: "grid", gap: 16, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-              <div>
-                <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
-                {auth && <p style={{ margin: "4px 0 0" }}>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}
-              </div>
-              {auth && <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>}
-            </div>
-            {auth ? (
-              <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 8 }}>
-                <strong>Học liệu & Bài tập riêng cho {auth.course.label}</strong>
-                <span style={{ fontSize: 13, color: P.soft }}>Bấm <b>Mở Notion bài tập</b> để xem trọn vẹn trang học viên ở tab sáng, hoặc mở thư mục Drive riêng bên dưới.</span>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                  <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
-                  <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
+          {route === "portal" && (
+            <section style={{ ...card, display: "grid", gap: 16, background: "linear-gradient(180deg, #FFFFFF 0%, #FFF6FA 100%)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif' }}>Khu vực học tập</h1>
+                  {auth && <p style={{ margin: "4px 0 0" }}>Mã: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}
                 </div>
+                {auth && <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>}
               </div>
-            ) : (
-              <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
-            )}
-          </section>
-        )}
-      </main>
+              {auth ? (
+                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 8 }}>
+                  <strong>Học liệu & Bài tập riêng cho {auth.course.label}</strong>
+                  <span style={{ fontSize: 13, color: P.soft }}>Bấm <b>Mở Notion bài tập</b> để xem trọn vẹn trang học viên ở tab sáng, hoặc mở thư mục Drive riêng bên dưới.</span>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                    <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>
+                    <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
+              )}
+            </section>
+          )}
+        </main>
+      )}
     </div>
   );
 }
