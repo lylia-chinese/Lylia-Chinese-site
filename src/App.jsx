@@ -62,6 +62,95 @@ const getCoursePastel = (level) => {
   );
 };
 
+// Từ điển Pinyin cục bộ (không cần cài thư viện ngoài)
+const PINYIN_DICT = {
+  你好: "nǐ hǎo", 谢谢: "xièxie", 不客气: "bú kèqi", 再见: "zàijiàn", 对不起: "duìbuqǐ", 没关系: "méi guānxi",
+  学习: "xuéxí", 老师: "lǎoshī", 学生: "xuéshēng", 同学: "tóngxué", 朋友: "péngyou", 中国: "Zhōngguó",
+  中文: "Zhōngwén", 汉语: "Hànyǔ", 汉字: "hànzì", 名字: "míngzi", 什么: "shénme", 怎么: "zěnme",
+  怎么样: "zěnmeyàng", 多少: "duōshao", 几个: "jǐ gè", 今天: "jīntiān", 明天: "míngtiān", 昨天: "zuótiān",
+  现在: "xiànzài", 喜欢: "xǐhuan", 认识: "rènshi", 高兴: "gāoxìng", 漂亮: "piàoliang", 好看: "hǎokàn",
+  准备: "zhǔnbèi", 坚持: "jiānchí", 体会: "tǐhuì", 医生: "yīshēng", 医院: "yīyuàn", 学校: "xuéxiào",
+  商店: "shāngdiàn", 饭店: "fàndiàn", 火车站: "huǒchēzhàn", 飞机: "fēijī", 出租车: "chūzūchē", 水果: "shuǐguǒ",
+  苹果: "píngguǒ", 米饭: "mǐfàn", 菜: "cài", 茶: "chá", 水: "shuǐ", 咖啡: "kāfēi", 电视: "diànshì",
+  电脑: "diànnǎo", 手机: "shǒujī", 书: "shū", 桌子: "zhuōzi", 椅子: "yǐzi", 钱: "qián", 块: "kuài",
+  你: "nǐ", 好: "hǎo", 我: "wǒ", 他: "tā", 她: "tā", 它: "tā", 们: "men", 这: "zhè", 那: "nà",
+  谁: "shéi", 哪: "nǎ", 几: "jǐ", 是: "shì", 有: "yǒu", 在: "zài", 不: "bù", 没: "méi", 很: "hěn",
+  太: "tài", 都: "dōu", 啊: "a", 呢: "ne", 吗: "ma", 的: "de", 了: "le", 和: "hé", 去: "qù",
+  来: "lái", 回: "huí", 住: "zhù", 坐: "zuò", 吃: "chī", 喝: "hē", 睡: "shuì", 叫: "jiào", 看: "kàn",
+  听: "tīng", 说: "shuō", 读: "dú", 写: "xiě", 买: "mǎi", 开: "kāi", 爱: "ài", 想: "xiǎng", 能: "néng",
+  会: "huì", 学: "xué", 教: "jiāo", 工作: "gōngzuò", 睡觉: "shuìjiào", 觉: "jué", 大: "dà", 小: "xiǎo",
+  多: "duō", 少: "shǎo", 冷: "lěng", 热: "rè", 高: "gāo", 谢: "xiè", 朋: "péng", 友: "yǒu", 老: "lǎo",
+  师: "shī", 生: "shēng", 准: "zhǔn", 备: "bèi", 坚: "jiān", 持: "chí", 体: "tǐ", 中: "zhōng", 文: "wén",
+};
+
+function autoPinyinFromHanzi(hanzi) {
+  const clean = String(hanzi || "").trim();
+  if (!clean) return "";
+  if (PINYIN_DICT[clean]) return PINYIN_DICT[clean];
+
+  const chars = Array.from(clean);
+  const out = [];
+  let i = 0;
+  while (i < chars.length) {
+    const pair = chars[i] + (chars[i + 1] || "");
+    if (chars[i + 1] && PINYIN_DICT[pair]) {
+      out.push(PINYIN_DICT[pair]);
+      i += 2;
+      continue;
+    }
+    const ch = chars[i];
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    out.push(PINYIN_DICT[ch] || ch);
+    i += 1;
+  }
+  return out.join(" ");
+}
+
+function parseBulkLines(rawText, defaultDeck) {
+  const lines = String(rawText || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  return lines.map((line, idx) => {
+    let parts = [];
+    if (line.includes("\t")) parts = line.split("\t");
+    else if (line.includes("|")) parts = line.split("|");
+    else if (/\s+[-–—]\s+/.test(line)) parts = line.split(/\s+[-–—]\s+/);
+    else parts = [line];
+
+    const cleaned = parts.map((p) => p.trim()).filter(Boolean);
+    let hanzi = cleaned[0] || "";
+    let pinyin = "";
+    let meaning = "";
+
+    if (cleaned.length >= 3) {
+      pinyin = cleaned[1];
+      meaning = cleaned.slice(2).join(" · ");
+    } else if (cleaned.length === 2) {
+      meaning = cleaned[1];
+      pinyin = autoPinyinFromHanzi(hanzi);
+    } else {
+      pinyin = autoPinyinFromHanzi(hanzi);
+      meaning = "Chưa nhập nghĩa";
+    }
+
+    return {
+      id: `fc-bulk-${Date.now().toString().slice(-6)}-${idx}`,
+      deckId: defaultDeck?.id || "deck-hsk1-b1",
+      hanzi,
+      pinyin,
+      meaning,
+      level: defaultDeck?.level || "HSK 1",
+      example: "",
+      learned: false,
+    };
+  }).filter((item) => item.hanzi);
+}
+
 const DAYS = [
   { id: 1, label: "Thứ 2" },
   { id: 2, label: "Thứ 3" },
@@ -113,18 +202,20 @@ const SAMPLE_WORDS = [
 ];
 
 const INITIAL_DECKS = [
-  { id: "deck-hsk1", title: "HSK 1 · Nền tảng", level: "HSK 1" },
-  { id: "deck-hsk2", title: "HSK 2 · Đời sống", level: "HSK 2" },
-  { id: "deck-hsk3", title: "HSK 3 · Kể chuyện", level: "HSK 3" },
-  { id: "deck-hsk4", title: "HSK 4 · Nâng cao", level: "HSK 4" },
+  { id: "deck-hsk1-b1", level: "HSK 1", unit: "Bài 1", title: "Bài 1 · Chào hỏi" },
+  { id: "deck-hsk1-b2", level: "HSK 1", unit: "Bài 2", title: "Bài 2 · Giới thiệu" },
+  { id: "deck-hsk2-b1", level: "HSK 2", unit: "Bài 1", title: "Bài 1 · Đời sống" },
+  { id: "deck-hsk3-b1", level: "HSK 3", unit: "Bài 1", title: "Bài 1 · Kể chuyện" },
+  { id: "deck-hsk4-b1", level: "HSK 4", unit: "Bài 1", title: "Bài 1 · Nâng cao" },
 ];
 
 const INITIAL_FLASHCARDS = [
-  { id: "fc-1", deckId: "deck-hsk1", hanzi: "你好", pinyin: "nǐ hǎo", meaning: "Xin chào", level: "HSK 1", example: "你好，请问你是丽莉老师吗？", learned: false },
-  { id: "fc-2", deckId: "deck-hsk1", hanzi: "谢谢", pinyin: "xièxie", meaning: "Cảm ơn", level: "HSK 1", example: "谢谢你的帮助！", learned: false },
-  { id: "fc-3", deckId: "deck-hsk2", hanzi: "准备", pinyin: "zhǔnbèi", meaning: "Chuẩn bị", level: "HSK 2", example: "我准备明天去考试。", learned: false },
-  { id: "fc-4", deckId: "deck-hsk3", hanzi: "坚持", pinyin: "jiānchí", meaning: "Kiên trì", level: "HSK 3", example: "每天背单词，贵在坚持。", learned: false },
-  { id: "fc-5", deckId: "deck-hsk4", hanzi: "体会", pinyin: "tǐhuì", meaning: "Trải nghiệm / thấu hiểu", level: "HSK 4", example: "出国后我更能体会这句话。", learned: false },
+  { id: "fc-1", deckId: "deck-hsk1-b1", hanzi: "你好", pinyin: "nǐ hǎo", meaning: "Xin chào", level: "HSK 1", example: "你好，请问你是丽莉老师吗？", learned: false },
+  { id: "fc-2", deckId: "deck-hsk1-b1", hanzi: "谢谢", pinyin: "xièxie", meaning: "Cảm ơn", level: "HSK 1", example: "谢谢你的帮助！", learned: false },
+  { id: "fc-3", deckId: "deck-hsk1-b2", hanzi: "老师", pinyin: "lǎoshī", meaning: "Giáo viên", level: "HSK 1", example: "这是我的中文老师。", learned: false },
+  { id: "fc-4", deckId: "deck-hsk2-b1", hanzi: "准备", pinyin: "zhǔnbèi", meaning: "Chuẩn bị", level: "HSK 2", example: "我准备明天去考试。", learned: false },
+  { id: "fc-5", deckId: "deck-hsk3-b1", hanzi: "坚持", pinyin: "jiānchí", meaning: "Kiên trì", level: "HSK 3", example: "每天背单词，贵在坚持。", learned: false },
+  { id: "fc-6", deckId: "deck-hsk4-b1", hanzi: "体会", pinyin: "tǐhuì", meaning: "Trải nghiệm / thấu hiểu", level: "HSK 4", example: "出国后我更能体会这句话。", learned: false },
 ];
 
 const HSK_HUBS = [
@@ -161,10 +252,11 @@ const PLANNER_STORAGE_KEY = "lylia_year_planner_v1";
 const TRIAL_STORAGE_KEY = "lylia_trial_waitlist_v1";
 const TUITION_STORAGE_KEY = "lylia_tuition_ledger_v2";
 const ACCESS_EMAILS_STORAGE_KEY = "lylia_student_email_access_v2";
-const FLASHCARDS_STORAGE_KEY = "lylia_flashcards_v2";
-const DECKS_STORAGE_KEY = "lylia_flashcard_decks_v1";
+const FLASHCARDS_STORAGE_KEY = "lylia_flashcards_v4";
+const DECKS_STORAGE_KEY = "lylia_flashcard_decks_v2";
 
 const SUBJECT_OPTIONS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "Toán 8", "Toán 11"];
+const HSK_LEVELS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4"];
 
 const INITIAL_TUITION_RECORDS = [
   { id: "HV-01", studentName: "Nguyễn Minh Anh", phone: "0912345678", subject: "HSK 3", planType: "two_installments", totalFee: 3500000, paidAmount: 1750000, sessionsDone: 14, sessionsTotal: 35, sessionsPerWeek: 2, feePerSession: 0, cycleLabel: "Đợt 1/2 (chờ buổi 15)", note: "Đóng 50% trước học", updatedAt: "29/12/2026" },
@@ -233,9 +325,7 @@ export default function App() {
       const raw = localStorage.getItem(TRIAL_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   });
 
   const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("lylia_admin_token") || "");
@@ -248,8 +338,6 @@ export default function App() {
   const [adminEditMode, setAdminEditMode] = useState(false);
   const [savingShiftId, setSavingShiftId] = useState("");
   const [avatarOk, setAvatarOk] = useState(true);
-
-  // Chế độ ép nền trắng hồng cho Notion iframe (mặc định bật vì Notion đang bị nền đen)
   const [notionLightTint, setNotionLightTint] = useState(true);
 
   const isVerifiedAdmin = Boolean(adminToken);
@@ -259,18 +347,14 @@ export default function App() {
       const raw = localStorage.getItem(DECKS_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_DECKS;
-    } catch {
-      return INITIAL_DECKS;
-    }
+    } catch { return INITIAL_DECKS; }
   });
   const [flashcards, setFlashcards] = useState(() => {
     try {
       const raw = localStorage.getItem(FLASHCARDS_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_FLASHCARDS;
-    } catch {
-      return INITIAL_FLASHCARDS;
-    }
+    } catch { return INITIAL_FLASHCARDS; }
   });
 
   const [allowedEmails, setAllowedEmails] = useState(() => {
@@ -279,28 +363,35 @@ export default function App() {
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed)
         ? parsed
-        : [{ email: "hocvien.demo@gmail.com", courseId: "hsk1", deckId: "deck-hsk1", addedAt: "30/12/2026" }];
+        : [{ email: "hocvien.demo@gmail.com", courseId: "hsk1", deckId: "deck-hsk1-b1", addedAt: "30/12/2026" }];
     } catch {
-      return [{ email: "hocvien.demo@gmail.com", courseId: "hsk1", deckId: "deck-hsk1", addedAt: "30/12/2026" }];
+      return [{ email: "hocvien.demo@gmail.com", courseId: "hsk1", deckId: "deck-hsk1-b1", addedAt: "30/12/2026" }];
     }
   });
   const [grantEmailInput, setGrantEmailInput] = useState("");
   const [grantCourseId, setGrantCourseId] = useState("hsk1");
-  const [grantDeckId, setGrantDeckId] = useState("deck-hsk1");
+  const [grantDeckId, setGrantDeckId] = useState("deck-hsk1-b1");
   const [grantNotice, setGrantNotice] = useState("");
   const [studentCheckEmail, setStudentCheckEmail] = useState("");
   const [studentCheckStatus, setStudentCheckStatus] = useState(null);
 
+  const [fcLevelFilter, setFcLevelFilter] = useState("ALL");
   const [fcDeckFilter, setFcDeckFilter] = useState("ALL");
   const [fcIndex, setFcIndex] = useState(0);
   const [fcFlipped, setFcFlipped] = useState(false);
-  const [newDeckTitle, setNewDeckTitle] = useState("");
+
   const [newDeckLevel, setNewDeckLevel] = useState("HSK 1");
-  const [fcTargetDeckId, setFcTargetDeckId] = useState("deck-hsk1");
+  const [newDeckUnit, setNewDeckUnit] = useState("Bài 3");
+  const [newDeckTitle, setNewDeckTitle] = useState("");
+
+  const [fcMode, setFcMode] = useState("bulk"); // "bulk" | "single"
+  const [fcTargetDeckId, setFcTargetDeckId] = useState("deck-hsk1-b1");
   const [fcHanzi, setFcHanzi] = useState("");
   const [fcPinyin, setFcPinyin] = useState("");
+  const [fcPinyinManual, setFcPinyinManual] = useState(false);
   const [fcMeaning, setFcMeaning] = useState("");
   const [fcExample, setFcExample] = useState("");
+  const [bulkText, setBulkText] = useState("");
   const [fcNotice, setFcNotice] = useState("");
 
   const nowDate = useMemo(() => new Date(), []);
@@ -311,9 +402,7 @@ export default function App() {
       const raw = localStorage.getItem(PLANNER_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
-    }
+    } catch { return {}; }
   });
   const [editingCellKey, setEditingCellKey] = useState("");
   const [draftStudents, setDraftStudents] = useState("");
@@ -327,9 +416,7 @@ export default function App() {
       const raw = localStorage.getItem(TUITION_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_TUITION_RECORDS;
-    } catch {
-      return INITIAL_TUITION_RECORDS;
-    }
+    } catch { return INITIAL_TUITION_RECORDS; }
   });
   const [tuitionSubjectFilter, setTuitionSubjectFilter] = useState("ALL");
   const [tuitionStatusFilter, setTuitionStatusFilter] = useState("ALL");
@@ -444,10 +531,16 @@ export default function App() {
   const modeLabel = mode === "one" ? "1:1" : "Nhóm 3–5 người";
   const fee = mode === "one" ? active.oneFee : active.groupFee;
 
+  const decksInLevel = useMemo(() => {
+    if (fcLevelFilter === "ALL") return decks;
+    return decks.filter((d) => d.level === fcLevelFilter);
+  }, [decks, fcLevelFilter]);
+
   const filteredFlashcards = useMemo(() => {
-    if (fcDeckFilter === "ALL") return flashcards;
-    return flashcards.filter((f) => f.deckId === fcDeckFilter);
-  }, [flashcards, fcDeckFilter]);
+    if (fcDeckFilter !== "ALL") return flashcards.filter((f) => f.deckId === fcDeckFilter);
+    if (fcLevelFilter !== "ALL") return flashcards.filter((f) => f.level === fcLevelFilter);
+    return flashcards;
+  }, [flashcards, fcDeckFilter, fcLevelFilter]);
 
   const currentCard = filteredFlashcards[fcIndex % Math.max(1, filteredFlashcards.length)] || null;
   const learnedCount = flashcards.filter((f) => f.learned).length;
@@ -461,39 +554,75 @@ export default function App() {
     window.speechSynthesis.speak(utter);
   }
 
+  function handleHanziChange(val) {
+    setFcHanzi(val);
+    if (!fcPinyinManual) {
+      setFcPinyin(autoPinyinFromHanzi(val));
+    }
+  }
+
+  function handleAutoFillPinyin() {
+    setFcPinyinManual(false);
+    setFcPinyin(autoPinyinFromHanzi(fcHanzi));
+    setFcNotice("Đã tự động điền Pinyin từ chữ Hán.");
+  }
+
   function handleCreateDeck(e) {
     e.preventDefault();
-    if (!newDeckTitle.trim()) return;
-    const newDeck = { id: `deck-${Date.now().toString().slice(-6)}`, title: newDeckTitle.trim(), level: newDeckLevel };
+    const unit = newDeckUnit.trim() || "Bài mới";
+    const titleText = newDeckTitle.trim() ? `${unit} · ${newDeckTitle.trim()}` : unit;
+    const newDeck = {
+      id: `deck-${Date.now().toString().slice(-6)}`,
+      level: newDeckLevel,
+      unit,
+      title: titleText,
+    };
     setDecks((prev) => [newDeck, ...prev]);
+    setFcLevelFilter(newDeckLevel);
+    setFcDeckFilter(newDeck.id);
     setFcTargetDeckId(newDeck.id);
     setGrantDeckId(newDeck.id);
-    setFcDeckFilter(newDeck.id);
     setNewDeckTitle("");
     setFcIndex(0);
     setFcFlipped(false);
-    setFcNotice(`Đã tạo bộ Flashcard "${newDeck.title}".`);
+    setFcNotice(`Đã tạo tập con "${newDeckLevel} · ${titleText}".`);
   }
 
   function handleAddFlashcard(e) {
     e.preventDefault();
     if (!fcHanzi.trim() || !fcMeaning.trim()) return;
     const targetDeck = decks.find((d) => d.id === fcTargetDeckId) || decks[0];
+    const finalPinyin = fcPinyin.trim() || autoPinyinFromHanzi(fcHanzi);
     const item = {
       id: `fc-${Date.now().toString().slice(-6)}`,
-      deckId: targetDeck?.id || "deck-hsk1",
+      deckId: targetDeck?.id || "deck-hsk1-b1",
       hanzi: fcHanzi.trim(),
-      pinyin: fcPinyin.trim(),
+      pinyin: finalPinyin,
       meaning: fcMeaning.trim(),
       level: targetDeck?.level || "HSK 1",
       example: fcExample.trim(),
       learned: false,
     };
     setFlashcards((prev) => [item, ...prev]);
+    setFcLevelFilter(item.level);
     setFcDeckFilter(item.deckId);
-    setFcHanzi(""); setFcPinyin(""); setFcMeaning(""); setFcExample("");
+    setFcHanzi(""); setFcPinyin(""); setFcPinyinManual(false); setFcMeaning(""); setFcExample("");
     setFcIndex(0); setFcFlipped(false);
-    setFcNotice(`Đã thêm thẻ "${item.hanzi}" vào bộ "${targetDeck?.title || "HSK 1"}".`);
+    setFcNotice(`Đã thêm "${item.hanzi}" (${finalPinyin}) vào ${item.level} · ${targetDeck?.title || "Bài 1"}.`);
+  }
+
+  function handleBulkCreateFlashcards(e) {
+    e.preventDefault();
+    const targetDeck = decks.find((d) => d.id === fcTargetDeckId) || decks[0];
+    const items = parseBulkLines(bulkText, targetDeck);
+    if (items.length === 0) return;
+    setFlashcards((prev) => [...items, ...prev]);
+    setFcLevelFilter(targetDeck?.level || "HSK 1");
+    setFcDeckFilter(targetDeck?.id || "ALL");
+    setBulkText("");
+    setFcIndex(0);
+    setFcFlipped(false);
+    setFcNotice(`Đã tạo hàng loạt ${items.length} thẻ vào ${targetDeck?.level || "HSK 1"} · ${targetDeck?.title || "Bài 1"} (tự động điền Pinyin).`);
   }
 
   function handleToggleLearned(id) {
@@ -529,8 +658,8 @@ export default function App() {
       return prev.some((x) => x.email === normalized) ? prev.map((x) => (x.email === normalized ? entry : x)) : [entry, ...prev];
     });
     setGrantEmailInput("");
-    const deckTitle = decks.find((d) => d.id === grantDeckId)?.title || "Tất cả";
-    setGrantNotice(`Đã cấp quyền cho ${normalized} · Bộ Flashcard: ${deckTitle}.`);
+    const deck = decks.find((d) => d.id === grantDeckId);
+    setGrantNotice(`Đã cấp quyền cho ${normalized} · ${deck ? `${deck.level} · ${deck.title}` : "Tất cả tập con"}.`);
   }
 
   function handleRevokeEmailAccess(emailToRemove) {
@@ -550,7 +679,7 @@ export default function App() {
     const course = ALL.find((c) => c.id === hit.courseId) || COURSES[0];
     const deck = decks.find((d) => d.id === hit.deckId) || null;
     setAuth({ code: `EMAIL:${hit.email}`, course, deckId: hit.deckId || "ALL" });
-    if (hit.deckId) setFcDeckFilter(hit.deckId);
+    if (deck) { setFcLevelFilter(deck.level); setFcDeckFilter(deck.id); }
     setStudentCheckStatus({ ok: true, email: hit.email, course, message: `Đã mở quyền cho ${hit.email} (${course.label}${deck ? ` · ${deck.title}` : ""}).` });
   }
 
@@ -680,9 +809,7 @@ export default function App() {
   }
 
   function openShiftForm(shift, preset = null) {
-    setSelectedShift(shift);
-    setShiftNotice("");
-    setBackupShiftIds([]);
+    setSelectedShift(shift); setShiftNotice(""); setBackupShiftIds([]);
     if (preset) { setShiftCourse(preset.course_level || "HSK1"); setShiftClassType("group"); }
   }
 
@@ -729,19 +856,15 @@ export default function App() {
     }
     try {
       const res = await fetch(`${ADMIN_API_URL}/waitlist`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shift_id: selectedShift.id, day_of_week: selectedShift.dayOfWeek, course_level: shiftCourse, class_type: shiftClassType, desired_sessions: fixedSessions, backup_shift_ids: backupShiftIds, student_name: shiftName, phone: shiftPhone, note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}` }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.item) setWaitlist((prev) => [data.item, ...prev]);
       setShiftNotice("Đã ghi nhận yêu cầu. Lylia sẽ liên hệ xác nhận sớm với bạn.");
       setShiftName(""); setShiftPhone(""); setShiftNote("");
-    } catch {
-      setShiftNotice("Không gửi được yêu cầu. Vui lòng thử lại hoặc nhắn Zalo.");
-    } finally {
-      setSubmittingShift(false);
-    }
+    } catch { setShiftNotice("Không gửi được yêu cầu. Vui lòng thử lại hoặc nhắn Zalo."); }
+    finally { setSubmittingShift(false); }
   }
 
   function handleMarkTrialScheduled(shiftId) {
@@ -754,8 +877,7 @@ export default function App() {
     setAdminLoggingIn(true);
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+        method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
         body: JSON.stringify({ email: adminEmailInput.trim(), password: adminPasswordInput }),
       });
       const data = await res.json();
@@ -781,15 +903,11 @@ export default function App() {
     setSavingShiftId(shift.id);
     try {
       const res = await fetch(`${ADMIN_API_URL}/shifts/${encodeURIComponent(shift.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
+        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ day_of_week: targetDay, status: nextStatus, updated_at: new Date().toISOString() }),
       });
       if (!res.ok) return;
-      setScheduleByDay((prev) => ({
-        ...prev,
-        [targetDay]: (prev[targetDay] || []).map((s) => (s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s)),
-      }));
+      setScheduleByDay((prev) => ({ ...prev, [targetDay]: (prev[targetDay] || []).map((s) => (s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s)) }));
       setLastAdminShiftChange(isUndo ? null : { shiftId: shift.id, shiftName: shift.name, dayOfWeek: targetDay, previousStatus: prevStatus, nextStatus });
     } finally { setSavingShiftId(""); }
   }
@@ -847,8 +965,9 @@ export default function App() {
     const emailHit = allowedEmails.find((x) => x.email === raw.toLowerCase());
     if (emailHit) {
       setLoginErr("");
+      const deck = decks.find((d) => d.id === emailHit.deckId);
       setAuth({ code: `EMAIL:${emailHit.email}`, course: ALL.find((c) => c.id === emailHit.courseId) || COURSES[0], deckId: emailHit.deckId || "ALL" });
-      if (emailHit.deckId) setFcDeckFilter(emailHit.deckId);
+      if (deck) { setFcLevelFilter(deck.level); setFcDeckFilter(deck.id); }
       go("portal"); return;
     }
     const hit = STUDENT_CODES.find((x) => x.code === raw.toUpperCase() && x.status === "active");
@@ -878,15 +997,7 @@ export default function App() {
           <a href={url} target="_blank" rel="noreferrer" style={{ ...btnMain, padding: "6px 12px", fontSize: 12 }}>Mở tab mới</a>
         </div>
       </div>
-      <div
-        style={{
-          position: "relative",
-          borderRadius: 18,
-          overflow: "hidden",
-          border: `1.5px solid ${P.pink}`,
-          background: "#FFF4F9",
-        }}
-      >
+      <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", border: `1.5px solid ${P.pink}`, background: P.roseBg }}>
         <iframe
           src={url}
           title={title}
@@ -894,22 +1005,10 @@ export default function App() {
           height="600"
           frameBorder="0"
           allowFullScreen
-          style={{
-            display: "block",
-            border: 0,
-            filter: notionLightTint ? "invert(0.93) hue-rotate(195deg) saturate(1.18) brightness(1.07)" : "none",
-          }}
+          style={{ display: "block", border: 0, filter: notionLightTint ? "invert(0.93) hue-rotate(195deg) saturate(1.18) brightness(1.07)" : "none" }}
         />
         {notionLightTint && (
-          <div
-            style={{
-              pointerEvents: "none",
-              position: "absolute",
-              inset: 0,
-              background: "linear-gradient(180deg, rgba(255,240,247,0.22) 0%, rgba(255,247,251,0.08) 100%)",
-              mixBlendMode: "multiply",
-            }}
-          />
+          <div style={{ pointerEvents: "none", position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,240,247,0.22) 0%, rgba(255,247,251,0.08) 100%)", mixBlendMode: "multiply" }} />
         )}
       </div>
     </div>
@@ -1019,10 +1118,7 @@ export default function App() {
           <div style={{ display: "grid", gap: 10 }}>
             {dayShifts.map((s) => (
               <div key={s.id} onClick={() => openShiftForm(s)} style={{ padding: 14, borderRadius: 16, border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`, background: selectedShift?.id === s.id ? P.roseBg : P.white, display: "grid", gap: 8, cursor: "pointer" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong>{s.name}</strong>
-                  <span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span>
-                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>{s.name}</strong><span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span></div>
                 {renderShiftPoolBadge(s)}
               </div>
             ))}
@@ -1061,9 +1157,7 @@ export default function App() {
         {(shiftNotice || (isVerifiedAdmin && lastAdminShiftChange)) && (
           <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span>{shiftNotice}</span>
-            {isVerifiedAdmin && lastAdminShiftChange && (
-              <button type="button" onClick={handleUndoAdminShiftChange} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>Hoàn tác chốt lịch ({lastAdminShiftChange.shiftName})</button>
-            )}
+            {isVerifiedAdmin && lastAdminShiftChange && <button type="button" onClick={handleUndoAdminShiftChange} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>Hoàn tác chốt lịch ({lastAdminShiftChange.shiftName})</button>}
           </div>
         )}
       </section>
@@ -1299,60 +1393,81 @@ export default function App() {
     }
 
     const activeDeckObj = decks.find((d) => d.id === fcDeckFilter);
+    const previewCount = parseBulkLines(bulkText, activeDeckObj || decks[0]).length;
 
     return (
       <section id="flashcard-builder" style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)`, display: "grid", gap: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>
-              FLASHCARD TIẾNG TRUNG · {learnedCount}/{flashcards.length} ĐÃ THUỘC
+              FLASHCARD PHÂN TẦNG · {learnedCount}/{flashcards.length} ĐÃ THUỘC · AUTO PINYIN (NO NPM)
             </span>
             <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.plum }}>
-              Tạo bộ Flashcard & Ôn tập ngay trên web
+              Tạo bộ Flashcard theo HSK & Tập con
             </h2>
             <p style={{ margin: 0, color: P.soft, fontSize: 13.5 }}>
-              {activeDeckObj ? `Đang xem bộ: ${activeDeckObj.title}` : "Đang xem tất cả bộ thẻ"} · Bấm thẻ để lật, 🔊 để nghe phát âm.
+              {activeDeckObj ? `${activeDeckObj.level} · ${activeDeckObj.title}` : fcLevelFilter !== "ALL" ? `Tất cả tập con của ${fcLevelFilter}` : "Tất cả cấp độ"} · Hỗ trợ tạo hàng loạt theo từng dòng.
             </p>
           </div>
           <button type="button" onClick={handleShuffleFlashcards} style={btnSub}>Trộn thẻ</button>
         </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => { setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }} style={{ padding: "6px 14px", borderRadius: 999, border: `1px solid ${fcDeckFilter === "ALL" ? P.deep : P.pink}`, background: fcDeckFilter === "ALL" ? P.deep : P.white, color: fcDeckFilter === "ALL" ? P.white : P.ink, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
-            Tất cả bộ ({flashcards.length})
-          </button>
-          {decks.map((d) => {
-            const count = flashcards.filter((f) => f.deckId === d.id).length;
-            return (
-              <button key={d.id} type="button" onClick={() => { setFcDeckFilter(d.id); setFcIndex(0); setFcFlipped(false); }} style={{ padding: "6px 14px", borderRadius: 999, border: `1px solid ${fcDeckFilter === d.id ? P.deep : P.pink}`, background: fcDeckFilter === d.id ? P.deep : P.white, color: fcDeckFilter === d.id ? P.white : P.ink, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
-                {d.title} ({count})
+        {/* Tầng 1 & 2: Bộ lọc Cấp độ + Tập con */}
+        <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: P.soft }}>Cấp độ:</span>
+            {["ALL", ...HSK_LEVELS].map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => { setFcLevelFilter(lvl); setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }}
+                style={{ padding: "6px 14px", borderRadius: 999, border: `1px solid ${fcLevelFilter === lvl ? P.deep : P.pink}`, background: fcLevelFilter === lvl ? P.deep : P.white, color: fcLevelFilter === lvl ? P.white : P.ink, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+              >
+                {lvl === "ALL" ? `Tất cả (${flashcards.length})` : `${lvl} (${flashcards.filter((f) => f.level === lvl).length})`}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: P.soft }}>Tập con:</span>
+            <button
+              type="button"
+              onClick={() => { setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }}
+              style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === "ALL" ? P.deep : P.border}`, background: fcDeckFilter === "ALL" ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}
+            >
+              Tất cả bài
+            </button>
+            {decksInLevel.map((d) => {
+              const count = flashcards.filter((f) => f.deckId === d.id).length;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => { setFcDeckFilter(d.id); setFcIndex(0); setFcFlipped(false); }}
+                  style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === d.id ? P.deep : P.pink}`, background: fcDeckFilter === d.id ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}
+                >
+                  {fcLevelFilter === "ALL" ? `${d.level} · ` : ""}{d.title} ({count})
+                </button>
+              );
+            })}
+          </div>
         </div>
 
+        {/* Thẻ lật 2 mặt */}
         {currentCard ? (
           <div style={{ display: "grid", gap: 12, maxWidth: 620, margin: "0 auto", width: "100%" }}>
             <div
               onClick={() => setFcFlipped((v) => !v)}
               style={{
-                minHeight: 220,
-                borderRadius: 24,
-                padding: 28,
-                cursor: "pointer",
+                minHeight: 220, borderRadius: 24, padding: 28, cursor: "pointer",
                 background: fcFlipped ? `linear-gradient(135deg, ${P.pastel} 0%, ${P.roseBg} 100%)` : P.white,
-                border: `1.5px solid ${P.pink}`,
-                boxShadow: "0 12px 28px rgba(198,120,156,0.12)",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "space-between",
-                alignItems: "center",
-                textAlign: "center",
+                border: `1.5px solid ${P.pink}`, boxShadow: "0 12px 28px rgba(198,120,156,0.12)",
+                display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", textAlign: "center",
               }}
             >
               <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: P.soft }}>
                 <span style={{ padding: "3px 10px", borderRadius: 999, background: P.pastel, color: P.availText, fontWeight: 700 }}>
-                  {decks.find((d) => d.id === currentCard.deckId)?.title || currentCard.level}
+                  {currentCard.level} · {decks.find((d) => d.id === currentCard.deckId)?.title || "Bài học"}
                 </span>
                 <span>{fcFlipped ? "Mặt sau (bấm để lật)" : "Mặt trước (bấm để lật)"}</span>
               </div>
@@ -1383,32 +1498,75 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div style={{ textAlign: "center", color: P.soft, padding: 16 }}>Bộ thẻ này chưa có từ vựng nào.</div>
+          <div style={{ textAlign: "center", color: P.soft, padding: 16 }}>Chưa có thẻ nào trong bộ lọc này.</div>
         )}
 
+        {/* Tạo tập con (Bài 1, Bài 2...) */}
         <form onSubmit={handleCreateDeck} style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 10 }}>
-          <strong style={{ fontSize: 14, color: P.plum }}>+ Tạo bộ Flashcard mới cho học viên</strong>
+          <strong style={{ fontSize: 14, color: P.plum }}>+ Tạo tập con (Bài 1, Bài 2...) theo cấp độ</strong>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <input required placeholder="Tên bộ thẻ (vd: HSK 3 - Bài 1–5 hoặc Lớp 1-1 Anh Minh)" value={newDeckTitle} onChange={(e) => setNewDeckTitle(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
-            <select value={newDeckLevel} onChange={(e) => setNewDeckLevel(e.target.value)} style={{ ...inp, width: "auto" }}><option value="HSK 1">HSK 1</option><option value="HSK 2">HSK 2</option><option value="HSK 3">HSK 3</option><option value="HSK 4">HSK 4</option></select>
-            <button type="submit" style={btnSub}>Tạo bộ thẻ</button>
+            <select value={newDeckLevel} onChange={(e) => setNewDeckLevel(e.target.value)} style={{ ...inp, width: "auto" }}>
+              {HSK_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+            </select>
+            <input placeholder="Tên bài (vd: Bài 3)" value={newDeckUnit} onChange={(e) => setNewDeckUnit(e.target.value)} style={{ ...inp, width: 140 }} />
+            <input placeholder="Chủ đề ngắn (vd: Hỏi đường - tùy chọn)" value={newDeckTitle} onChange={(e) => setNewDeckTitle(e.target.value)} style={{ ...inp, flex: 1, minWidth: 200 }} />
+            <button type="submit" style={btnSub}>Tạo tập con</button>
           </div>
         </form>
 
-        <form onSubmit={handleAddFlashcard} style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
-          <strong style={{ fontSize: 14, color: P.plum }}>+ Thêm thẻ vào bộ Flashcard</strong>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
-            <select value={fcTargetDeckId} onChange={(e) => setFcTargetDeckId(e.target.value)} style={inp}>{decks.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
-            <input required placeholder="Chữ Hán (vd: 老师)" value={fcHanzi} onChange={(e) => setFcHanzi(e.target.value)} style={inp} />
-            <input placeholder="Pinyin (vd: lǎoshī)" value={fcPinyin} onChange={(e) => setFcPinyin(e.target.value)} style={inp} />
-            <input required placeholder="Nghĩa tiếng Việt (vd: Giáo viên)" value={fcMeaning} onChange={(e) => setFcMeaning(e.target.value)} style={inp} />
+        {/* Thêm thẻ: Hàng loạt hoặc Từng thẻ */}
+        <div style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setFcMode("bulk")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "bulk" ? P.deep : P.pink}`, background: fcMode === "bulk" ? P.deep : P.roseBg, color: fcMode === "bulk" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
+                Tạo hàng loạt (nhiều dòng)
+              </button>
+              <button type="button" onClick={() => setFcMode("single")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "single" ? P.deep : P.pink}`, background: fcMode === "single" ? P.deep : P.roseBg, color: fcMode === "single" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
+                Thêm từng thẻ
+              </button>
+            </div>
+            <select value={fcTargetDeckId} onChange={(e) => setFcTargetDeckId(e.target.value)} style={{ ...inp, width: "auto", minWidth: 220 }}>
+              {decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}
+            </select>
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <input placeholder="Câu ví dụ (tùy chọn)" value={fcExample} onChange={(e) => setFcExample(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
-            <button type="submit" style={btnMain}>Thêm thẻ</button>
-          </div>
+
+          {fcMode === "bulk" ? (
+            <form onSubmit={handleBulkCreateFlashcards} style={{ display: "grid", gap: 10 }}>
+              <div style={{ fontSize: 12.5, color: P.soft }}>
+                Mỗi dòng 1 từ — hỗ trợ: <code>你好 - Xin chào</code>, <code>你好 | nǐ hǎo | Xin chào</code>, hoặc chỉ <code>你好</code> (tự động điền Pinyin).
+              </div>
+              <textarea
+                rows={7}
+                required
+                placeholder={"你好 - Xin chào\n谢谢 - Cảm ơn\n老师 | lǎoshī | Giáo viên\n学生 - Học sinh\n朋友 - Bạn bè"}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                style={{ ...inp, resize: "vertical", lineHeight: 1.6, fontFamily: "inherit" }}
+              />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <span style={{ fontSize: 12.5, color: P.soft }}>Nhận diện: <b>{previewCount}</b> thẻ</span>
+                <button type="submit" style={btnMain}>Tạo hàng loạt {previewCount > 0 ? `(${previewCount} thẻ)` : ""}</button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleAddFlashcard} style={{ display: "grid", gap: 10 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button type="button" onClick={handleAutoFillPinyin} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Tự điền lại Pinyin</button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                <input required placeholder="Chữ Hán (vd: 老师)" value={fcHanzi} onChange={(e) => handleHanziChange(e.target.value)} style={inp} />
+                <input placeholder="Pinyin (tự điền, có thể sửa)" value={fcPinyin} onChange={(e) => { setFcPinyinManual(true); setFcPinyin(e.target.value); }} style={inp} />
+                <input required placeholder="Nghĩa tiếng Việt (vd: Giáo viên)" value={fcMeaning} onChange={(e) => setFcMeaning(e.target.value)} style={inp} />
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <input placeholder="Câu ví dụ (tùy chọn)" value={fcExample} onChange={(e) => setFcExample(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
+                <button type="submit" style={btnMain}>Thêm thẻ</button>
+              </div>
+            </form>
+          )}
+
           {fcNotice && <div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>{fcNotice}</div>}
-        </form>
+        </div>
       </section>
     );
   };
@@ -1418,8 +1576,8 @@ export default function App() {
       <div style={{ maxWidth: 1020, margin: "0 auto", display: "grid", gap: 22 }}>
         <div>
           <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 10 }}>QUYỀN TRUY CẬP HỌC VIÊN · KIỂU NOTION</div>
-          <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(26px, 3.6vw, 34px)", color: P.plum, fontWeight: 500 }}>Cấp quyền email & bộ Flashcard cho học viên</h2>
-          <p style={{ margin: "8px 0 0", color: P.soft, fontSize: 14 }}>Học viên nhập email đã được cấp quyền để mở khu vực học tập & bộ Flashcard được giao.</p>
+          <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(26px, 3.6vw, 34px)", color: P.plum, fontWeight: 500 }}>Cấp quyền email & tập Flashcard cho học viên</h2>
+          <p style={{ margin: "8px 0 0", color: P.soft, fontSize: 14 }}>Học viên nhập email đã được cấp quyền để mở khu vực học tập & tập Flashcard được giao.</p>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 18 }}>
@@ -1446,7 +1604,10 @@ export default function App() {
               <form onSubmit={handleGrantEmailAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="email" required placeholder="Email học viên" value={grantEmailInput} onChange={(e) => setGrantEmailInput(e.target.value)} style={{ ...inp, flex: 1, minWidth: 160 }} />
                 <select value={grantCourseId} onChange={(e) => setGrantCourseId(e.target.value)} style={{ ...inp, width: "auto" }}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-                <select value={grantDeckId} onChange={(e) => setGrantDeckId(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả bộ thẻ</option>{decks.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
+                <select value={grantDeckId} onChange={(e) => setGrantDeckId(e.target.value)} style={{ ...inp, width: "auto" }}>
+                  <option value="ALL">Tất cả tập con</option>
+                  {decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}
+                </select>
                 <button type="submit" style={btnMain}>Cấp quyền</button>
               </form>
             )}
@@ -1456,7 +1617,7 @@ export default function App() {
                 const deck = decks.find((d) => d.id === item.deckId);
                 return (
                   <div key={item.email} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 12, border: `1px solid ${P.border}`, background: P.bg, fontSize: 13 }}>
-                    <div><strong style={{ color: P.plum }}>{item.email}</strong><span style={{ color: P.soft, marginLeft: 8 }}>· {course.label} · {deck ? deck.title : "Tất cả bộ thẻ"}</span></div>
+                    <div><strong style={{ color: P.plum }}>{item.email}</strong><span style={{ color: P.soft, marginLeft: 8 }}>· {course.label} · {deck ? `${deck.level} · ${deck.title}` : "Tất cả tập con"}</span></div>
                     {isVerifiedAdmin && <button type="button" onClick={() => handleRevokeEmailAccess(item.email)} style={{ padding: "4px 9px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.deep, fontSize: 11.5, cursor: "pointer" }}>Thu hồi</button>}
                   </div>
                 );
