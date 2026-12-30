@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || "";
 const ZALO_PHONE = import.meta.env.VITE_ZALO_PHONE || "0395194601";
@@ -62,28 +62,126 @@ const getCoursePastel = (level) => {
   );
 };
 
-// Từ điển Pinyin cục bộ (không cần cài thư viện ngoài)
+// Từ điển Pinyin cục bộ (HSK 1-6 + từ vựng nâng cao)
 const PINYIN_DICT = {
-  你好: "nǐ hǎo", 谢谢: "xièxie", 不客气: "bú kèqi", 再见: "zàijiàn", 对不起: "duìbuqǐ", 没关系: "méi guānxi",
-  学习: "xuéxí", 老师: "lǎoshī", 学生: "xuéshēng", 同学: "tóngxué", 朋友: "péngyou", 中国: "Zhōngguó",
-  中文: "Zhōngwén", 汉语: "Hànyǔ", 汉字: "hànzì", 名字: "míngzi", 什么: "shénme", 怎么: "zěnme",
-  怎么样: "zěnmeyàng", 多少: "duōshao", 几个: "jǐ gè", 今天: "jīntiān", 明天: "míngtiān", 昨天: "zuótiān",
-  现在: "xiànzài", 喜欢: "xǐhuan", 认识: "rènshi", 高兴: "gāoxìng", 漂亮: "piàoliang", 好看: "hǎokàn",
-  准备: "zhǔnbèi", 坚持: "jiānchí", 体会: "tǐhuì", 医生: "yīshēng", 医院: "yīyuàn", 学校: "xuéxiào",
-  商店: "shāngdiàn", 饭店: "fàndiàn", 火车站: "huǒchēzhàn", 飞机: "fēijī", 出租车: "chūzūchē", 水果: "shuǐguǒ",
-  苹果: "píngguǒ", 米饭: "mǐfàn", 菜: "cài", 茶: "chá", 水: "shuǐ", 咖啡: "kāfēi", 电视: "diànshì",
-  电脑: "diànnǎo", 手机: "shǒujī", 书: "shū", 桌子: "zhuōzi", 椅子: "yǐzi", 钱: "qián", 块: "kuài",
-  你: "nǐ", 好: "hǎo", 我: "wǒ", 他: "tā", 她: "tā", 它: "tā", 们: "men", 这: "zhè", 那: "nà",
-  谁: "shéi", 哪: "nǎ", 几: "jǐ", 是: "shì", 有: "yǒu", 在: "zài", 不: "bù", 没: "méi", 很: "hěn",
-  太: "tài", 都: "dōu", 啊: "a", 呢: "ne", 吗: "ma", 的: "de", 了: "le", 和: "hé", 去: "qù",
-  来: "lái", 回: "huí", 住: "zhù", 坐: "zuò", 吃: "chī", 喝: "hē", 睡: "shuì", 叫: "jiào", 看: "kàn",
-  听: "tīng", 说: "shuō", 读: "dú", 写: "xiě", 买: "mǎi", 开: "kāi", 爱: "ài", 想: "xiǎng", 能: "néng",
-  会: "huì", 学: "xué", 教: "jiāo", 工作: "gōngzuò", 睡觉: "shuìjiào", 觉: "jué", 大: "dà", 小: "xiǎo",
-  多: "duō", 少: "shǎo", 冷: "lěng", 热: "rè", 高: "gāo", 谢: "xiè", 朋: "péng", 友: "yǒu", 老: "lǎo",
-  师: "shī", 生: "shēng", 准: "zhǔn", 备: "bèi", 坚: "jiān", 持: "chí", 体: "tǐ", 中: "zhōng", 文: "wén",
+  // Từ cấp cao / cảm xúc / văn viết
+  愚蠢: "yúchǔn",
+  告别: "gàobié",
+  迷惑: "míhuò",
+  犹豫: "yóuyù",
+  徘徊: "páihuái",
+  憧憬: "chōngjǐng",
+  遗憾: "yíhàn",
+  愧疚: "kuìjiù",
+  羡慕: "xiànmù",
+  嫉妒: "jídù",
+  傲慢: "àomàn",
+  谦虚: "qiānxū",
+  勇敢: "yǒnggǎn",
+  懦弱: "nuòruò",
+  坚定: "jiāndìng",
+  动摇: "dòngyáo",
+  珍惜: "zhēnxī",
+  珍惜时间: "zhēnxī shíjiān",
+  荒谬: "huāngmiù",
+  敏锐: "mǐnruì",
+  深刻: "shēnkè",
+  肤浅: "fūqiǎn",
+  含蓄: "hánxù",
+  坦率: "tǎnshuài",
+  默契: "mòqì",
+  隔阂: "géhé",
+  妥协: "tuǒxié",
+  执着: "zhízhuó",
+  孤独: "gūdú",
+  寂寞: "jìmò",
+  璀璨: "cuǐcàn",
+  渺小: "miǎoxiǎo",
+  宏大: "hóngdà",
+  启迪: "qǐdí",
+  反思: "fǎnsī",
+  辩证: "biànzhèng",
+  // Từ cơ bản HSK 1-4
+  你好: "nǐ hǎo",
+  谢谢: "xièxie",
+  不客气: "bú kèqi",
+  再见: "zàijiàn",
+  对不起: "duìbuqǐ",
+  没关系: "méi guānxi",
+  学习: "xuéxí",
+  老师: "lǎoshī",
+  学生: "xuéshēng",
+  同学: "tóngxué",
+  朋友: "péngyou",
+  中国: "Zhōngguó",
+  中文: "Zhōngwén",
+  汉语: "Hànyǔ",
+  汉字: "hànzì",
+  准备: "zhǔnbèi",
+  坚持: "jiānchí",
+  体会: "tǐhuì",
+  愚: "yú",
+  蠢: "chǔn",
+  告: "gào",
+  别: "bié",
+  迷: "mí",
+  惑: "huò",
+  犹: "yóu",
+  豫: "yù",
+  徘: "pái",
+  徊: "huái",
+  憧: "chōng",
+  憬: "jǐng",
+  遗: "yí",
+  憾: "hàn",
+  愧: "kuì",
+  疚: "jiù",
+  羡: "xiàn",
+  慕: "mù",
+  嫉: "jí",
+  妒: "dù",
+  傲: "ào",
+  慢: "màn",
+  谦: "qiān",
+  虚: "xū",
+  勇: "yǒng",
+  敢: "gǎn",
+  懦: "nuò",
+  弱: "ruò",
+  坚: "jiān",
+  定: "dìng",
+  珍: "zhēn",
+  惜: "xī",
+  你: "nǐ",
+  好: "hǎo",
+  我: "wǒ",
+  他: "tā",
+  她: "tā",
+  它: "tā",
+  们: "men",
+  是: "shì",
+  有: "yǒu",
+  在: "zài",
+  不: "bù",
+  没: "méi",
+  很: "hěn",
+  去: "qù",
+  来: "lái",
+  吃: "chī",
+  喝: "hē",
+  看: "kàn",
+  听: "tīng",
+  说: "shuō",
+  读: "dú",
+  写: "xiě",
+  老: "lǎo",
+  师: "shī",
+  生: "shēng",
+  中: "zhōng",
+  文: "wén",
 };
 
-function autoPinyinFromHanzi(hanzi) {
+function localPinyinFromHanzi(hanzi) {
   const clean = String(hanzi || "").trim();
   if (!clean) return "";
   if (PINYIN_DICT[clean]) return PINYIN_DICT[clean];
@@ -109,47 +207,51 @@ function autoPinyinFromHanzi(hanzi) {
   return out.join(" ");
 }
 
-function parseBulkLines(rawText, defaultDeck) {
-  const lines = String(rawText || "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+// Cache Pinyin theo phiên để không gọi trùng
+const pinyinCache = new Map();
 
-  return lines.map((line, idx) => {
-    let parts = [];
-    if (line.includes("\t")) parts = line.split("\t");
-    else if (line.includes("|")) parts = line.split("|");
-    else if (/\s+[-–—]\s+/.test(line)) parts = line.split(/\s+[-–—]\s+/);
-    else parts = [line];
+async function resolvePinyin(hanzi) {
+  const clean = String(hanzi || "").trim();
+  if (!clean) return "";
+  if (PINYIN_DICT[clean]) return PINYIN_DICT[clean];
+  if (pinyinCache.has(clean)) return pinyinCache.get(clean);
 
-    const cleaned = parts.map((p) => p.trim()).filter(Boolean);
-    let hanzi = cleaned[0] || "";
-    let pinyin = "";
-    let meaning = "";
+  const localFallback = localPinyinFromHanzi(clean);
 
-    if (cleaned.length >= 3) {
-      pinyin = cleaned[1];
-      meaning = cleaned.slice(2).join(" · ");
-    } else if (cleaned.length === 2) {
-      meaning = cleaned[1];
-      pinyin = autoPinyinFromHanzi(hanzi);
-    } else {
-      pinyin = autoPinyinFromHanzi(hanzi);
-      meaning = "Chưa nhập nghĩa";
+  // Thử tra Pinyin online miễn phí (không cần API key), có timeout ngắn để không chặn UI
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1600);
+    const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(
+      `https://helloacm.com/api/pinyin/?hanzi=${encodeURIComponent(clean)}&tone=true`
+    )}`;
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const result = Array.isArray(data?.result) ? data.result.join(" ").trim() : "";
+      if (result) {
+        pinyinCache.set(clean, result);
+        return result;
+      }
     }
+  } catch {
+    // Offline hoặc bị chặn CORS -> dùng từ điển cục bộ
+  }
 
-    return {
-      id: `fc-bulk-${Date.now().toString().slice(-6)}-${idx}`,
-      deckId: defaultDeck?.id || "deck-hsk1-b1",
-      hanzi,
-      pinyin,
-      meaning,
-      level: defaultDeck?.level || "HSK 1",
-      example: "",
-      learned: false,
-    };
-  }).filter((item) => item.hanzi);
+  pinyinCache.set(clean, localFallback);
+  return localFallback;
 }
+
+const createBulkRow = (seed = "") => ({
+  id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  hanzi: "",
+  pinyin: "",
+  pinyinManual: false,
+  meaning: "",
+  example: "",
+  _seed: seed,
+});
 
 const DAYS = [
   { id: 1, label: "Thứ 2" },
@@ -252,7 +354,7 @@ const PLANNER_STORAGE_KEY = "lylia_year_planner_v1";
 const TRIAL_STORAGE_KEY = "lylia_trial_waitlist_v1";
 const TUITION_STORAGE_KEY = "lylia_tuition_ledger_v2";
 const ACCESS_EMAILS_STORAGE_KEY = "lylia_student_email_access_v2";
-const FLASHCARDS_STORAGE_KEY = "lylia_flashcards_v4";
+const FLASHCARDS_STORAGE_KEY = "lylia_flashcards_v6";
 const DECKS_STORAGE_KEY = "lylia_flashcard_decks_v2";
 
 const SUBJECT_OPTIONS = ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "Toán 8", "Toán 11"];
@@ -384,15 +486,18 @@ export default function App() {
   const [newDeckUnit, setNewDeckUnit] = useState("Bài 3");
   const [newDeckTitle, setNewDeckTitle] = useState("");
 
-  const [fcMode, setFcMode] = useState("bulk"); // "bulk" | "single"
+  const [fcMode, setFcMode] = useState("bulk");
   const [fcTargetDeckId, setFcTargetDeckId] = useState("deck-hsk1-b1");
   const [fcHanzi, setFcHanzi] = useState("");
   const [fcPinyin, setFcPinyin] = useState("");
   const [fcPinyinManual, setFcPinyinManual] = useState(false);
   const [fcMeaning, setFcMeaning] = useState("");
   const [fcExample, setFcExample] = useState("");
-  const [bulkText, setBulkText] = useState("");
+  const [bulkRows, setBulkRows] = useState(() => [
+    createBulkRow(), createBulkRow(), createBulkRow(), createBulkRow(), createBulkRow(),
+  ]);
   const [fcNotice, setFcNotice] = useState("");
+  const pinyinDebounceRef = useRef({});
 
   const nowDate = useMemo(() => new Date(), []);
   const [plannerYear, setPlannerYear] = useState(() => nowDate.getFullYear());
@@ -435,7 +540,6 @@ export default function App() {
   const [newStudentNote, setNewStudentNote] = useState("");
 
   const [selectedHubLevel, setSelectedHubLevel] = useState("HSK 1");
-
   const [selectedId, setSelectedId] = useState("hsk1");
   const [mode, setMode] = useState("group");
   const [selectedCourseShiftIds, setSelectedCourseShiftIds] = useState([]);
@@ -528,14 +632,9 @@ export default function App() {
   const hasAnyDayOverride = dayShifts.some((s) => s.hasDayOverride);
   const active = useMemo(() => ALL.find((x) => x.id === selectedId) || COURSES[0], [selectedId]);
   const detail = useMemo(() => COURSES.find((x) => x.id === param) || COURSES[0], [param]);
-  const modeLabel = mode === "one" ? "1:1" : "Nhóm 3–5 người";
   const fee = mode === "one" ? active.oneFee : active.groupFee;
 
-  const decksInLevel = useMemo(() => {
-    if (fcLevelFilter === "ALL") return decks;
-    return decks.filter((d) => d.level === fcLevelFilter);
-  }, [decks, fcLevelFilter]);
-
+  const decksInLevel = useMemo(() => (fcLevelFilter === "ALL" ? decks : decks.filter((d) => d.level === fcLevelFilter)), [decks, fcLevelFilter]);
   const filteredFlashcards = useMemo(() => {
     if (fcDeckFilter !== "ALL") return flashcards.filter((f) => f.deckId === fcDeckFilter);
     if (fcLevelFilter !== "ALL") return flashcards.filter((f) => f.level === fcLevelFilter);
@@ -556,35 +655,94 @@ export default function App() {
 
   function handleHanziChange(val) {
     setFcHanzi(val);
-    if (!fcPinyinManual) {
-      setFcPinyin(autoPinyinFromHanzi(val));
-    }
+    if (fcPinyinManual) return;
+    setFcPinyin(localPinyinFromHanzi(val));
+    clearTimeout(pinyinDebounceRef.current.single);
+    pinyinDebounceRef.current.single = setTimeout(async () => {
+      const py = await resolvePinyin(val);
+      if (py) setFcPinyin(py);
+    }, 280);
   }
 
-  function handleAutoFillPinyin() {
+  async function handleAutoFillPinyin() {
     setFcPinyinManual(false);
-    setFcPinyin(autoPinyinFromHanzi(fcHanzi));
+    const py = await resolvePinyin(fcHanzi);
+    setFcPinyin(py);
     setFcNotice("Đã tự động điền Pinyin từ chữ Hán.");
+  }
+
+  function updateBulkRow(id, patch) {
+    setBulkRows((prev) =>
+      prev.map((row) => {
+        if (row.id !== id) return row;
+        const next = { ...row, ...patch };
+        if (Object.prototype.hasOwnProperty.call(patch, "hanzi") && !next.pinyinManual) {
+          next.pinyin = localPinyinFromHanzi(patch.hanzi);
+          clearTimeout(pinyinDebounceRef.current[id]);
+          pinyinDebounceRef.current[id] = setTimeout(async () => {
+            const py = await resolvePinyin(patch.hanzi);
+            if (!py) return;
+            setBulkRows((curr) => curr.map((r) => (r.id === id && !r.pinyinManual ? { ...r, pinyin: py } : r)));
+          }, 280);
+        }
+        return next;
+      })
+    );
+  }
+
+  function addBulkRows(count = 1) {
+    setBulkRows((prev) => [...prev, ...Array.from({ length: count }, (_, i) => createBulkRow(`${prev.length + i}`))]);
+  }
+
+  function removeBulkRow(id) {
+    setBulkRows((prev) => (prev.length <= 1 ? prev : prev.filter((r) => r.id !== id)));
+  }
+
+  async function autoFillAllBulkPinyin() {
+    const snapshots = bulkRows.map((r) => ({ id: r.id, hanzi: r.hanzi, manual: r.pinyinManual }));
+    const resolved = await Promise.all(
+      snapshots.map(async (s) => ({ id: s.id, py: s.hanzi.trim() ? await resolvePinyin(s.hanzi) : "" }))
+    );
+    const pyMap = Object.fromEntries(resolved.map((x) => [x.id, x.py]));
+    setBulkRows((prev) => prev.map((row) => ({ ...row, pinyinManual: false, pinyin: pyMap[row.id] ?? localPinyinFromHanzi(row.hanzi) })));
+    setFcNotice("Đã tự động điền lại Pinyin cho tất cả các hàng.");
+  }
+
+  function handleBulkGridSubmit(e) {
+    e.preventDefault();
+    const targetDeck = decks.find((d) => d.id === fcTargetDeckId) || decks[0];
+    const validRows = bulkRows.filter((r) => r.hanzi.trim() && r.meaning.trim());
+    if (validRows.length === 0) {
+      setFcNotice("Bạn hãy nhập ít nhất 1 hàng có Chữ Hán và Nghĩa tiếng Việt.");
+      return;
+    }
+    const items = validRows.map((r, idx) => ({
+      id: `fc-grid-${Date.now().toString().slice(-6)}-${idx}`,
+      deckId: targetDeck?.id || "deck-hsk1-b1",
+      hanzi: r.hanzi.trim(),
+      pinyin: (r.pinyin || localPinyinFromHanzi(r.hanzi)).trim(),
+      meaning: r.meaning.trim(),
+      level: targetDeck?.level || "HSK 1",
+      example: r.example.trim(),
+      learned: false,
+    }));
+    setFlashcards((prev) => [...items, ...prev]);
+    setFcLevelFilter(targetDeck?.level || "HSK 1");
+    setFcDeckFilter(targetDeck?.id || "ALL");
+    setBulkRows([createBulkRow(), createBulkRow(), createBulkRow(), createBulkRow(), createBulkRow()]);
+    setFcIndex(0);
+    setFcFlipped(false);
+    setFcNotice(`Đã thêm ${items.length} thẻ vào ${targetDeck?.level || "HSK 1"} · ${targetDeck?.title || "Bài 1"}.`);
   }
 
   function handleCreateDeck(e) {
     e.preventDefault();
     const unit = newDeckUnit.trim() || "Bài mới";
     const titleText = newDeckTitle.trim() ? `${unit} · ${newDeckTitle.trim()}` : unit;
-    const newDeck = {
-      id: `deck-${Date.now().toString().slice(-6)}`,
-      level: newDeckLevel,
-      unit,
-      title: titleText,
-    };
+    const newDeck = { id: `deck-${Date.now().toString().slice(-6)}`, level: newDeckLevel, unit, title: titleText };
     setDecks((prev) => [newDeck, ...prev]);
-    setFcLevelFilter(newDeckLevel);
-    setFcDeckFilter(newDeck.id);
-    setFcTargetDeckId(newDeck.id);
-    setGrantDeckId(newDeck.id);
-    setNewDeckTitle("");
-    setFcIndex(0);
-    setFcFlipped(false);
+    setFcLevelFilter(newDeckLevel); setFcDeckFilter(newDeck.id); setFcTargetDeckId(newDeck.id); setGrantDeckId(newDeck.id);
+    setNewDeckTitle(""); setFcIndex(0); setFcFlipped(false);
     setFcNotice(`Đã tạo tập con "${newDeckLevel} · ${titleText}".`);
   }
 
@@ -592,7 +750,7 @@ export default function App() {
     e.preventDefault();
     if (!fcHanzi.trim() || !fcMeaning.trim()) return;
     const targetDeck = decks.find((d) => d.id === fcTargetDeckId) || decks[0];
-    const finalPinyin = fcPinyin.trim() || autoPinyinFromHanzi(fcHanzi);
+    const finalPinyin = fcPinyin.trim() || localPinyinFromHanzi(fcHanzi);
     const item = {
       id: `fc-${Date.now().toString().slice(-6)}`,
       deckId: targetDeck?.id || "deck-hsk1-b1",
@@ -604,37 +762,14 @@ export default function App() {
       learned: false,
     };
     setFlashcards((prev) => [item, ...prev]);
-    setFcLevelFilter(item.level);
-    setFcDeckFilter(item.deckId);
+    setFcLevelFilter(item.level); setFcDeckFilter(item.deckId);
     setFcHanzi(""); setFcPinyin(""); setFcPinyinManual(false); setFcMeaning(""); setFcExample("");
     setFcIndex(0); setFcFlipped(false);
     setFcNotice(`Đã thêm "${item.hanzi}" (${finalPinyin}) vào ${item.level} · ${targetDeck?.title || "Bài 1"}.`);
   }
 
-  function handleBulkCreateFlashcards(e) {
-    e.preventDefault();
-    const targetDeck = decks.find((d) => d.id === fcTargetDeckId) || decks[0];
-    const items = parseBulkLines(bulkText, targetDeck);
-    if (items.length === 0) return;
-    setFlashcards((prev) => [...items, ...prev]);
-    setFcLevelFilter(targetDeck?.level || "HSK 1");
-    setFcDeckFilter(targetDeck?.id || "ALL");
-    setBulkText("");
-    setFcIndex(0);
-    setFcFlipped(false);
-    setFcNotice(`Đã tạo hàng loạt ${items.length} thẻ vào ${targetDeck?.level || "HSK 1"} · ${targetDeck?.title || "Bài 1"} (tự động điền Pinyin).`);
-  }
-
-  function handleToggleLearned(id) {
-    setFlashcards((prev) => prev.map((f) => (f.id === id ? { ...f, learned: !f.learned } : f)));
-  }
-
-  function handleDeleteFlashcard(id) {
-    setFlashcards((prev) => prev.filter((f) => f.id !== id));
-    setFcIndex(0); setFcFlipped(false);
-    setFcNotice("Đã xóa thẻ.");
-  }
-
+  function handleToggleLearned(id) { setFlashcards((prev) => prev.map((f) => (f.id === id ? { ...f, learned: !f.learned } : f))); }
+  function handleDeleteFlashcard(id) { setFlashcards((prev) => prev.filter((f) => f.id !== id)); setFcIndex(0); setFcFlipped(false); setFcNotice("Đã xóa thẻ."); }
   function handleShuffleFlashcards() {
     setFlashcards((prev) => {
       const copy = [...prev];
@@ -644,8 +779,7 @@ export default function App() {
       }
       return copy;
     });
-    setFcIndex(0); setFcFlipped(false);
-    setFcNotice("Đã trộn thứ tự bộ thẻ.");
+    setFcIndex(0); setFcFlipped(false); setFcNotice("Đã trộn thứ tự bộ thẻ.");
   }
 
   function handleGrantEmailAccess(e) {
@@ -729,8 +863,7 @@ export default function App() {
     let totalExpected = 0, totalPaid = 0, phase2Alerts = 0, unpaidCount = 0;
     for (const r of tuitionRecords) {
       const { expected, paid, remaining } = getRecordAmounts(r);
-      totalExpected += expected;
-      totalPaid += paid;
+      totalExpected += expected; totalPaid += paid;
       if (remaining > 0) unpaidCount += 1;
       if (r.planType === "two_installments" && remaining > 0 && Number(r.sessionsDone || 0) >= 14) phase2Alerts += 1;
     }
@@ -759,59 +892,31 @@ export default function App() {
     const totalFee = isMonthly ? sessionsTotal * feePerSession : Math.max(0, Number(newStudentTotalFee || 0));
     const paidAmount = isMonthly ? 0 : Math.max(0, Number(newStudentPaidFee || 0));
     const record = {
-      id: `HV-${Date.now().toString().slice(-5)}`,
-      studentName: newStudentName.trim(),
-      phone: newStudentPhone.trim(),
-      subject: newStudentSubject,
-      planType: newStudentPlan,
-      totalFee,
-      paidAmount,
-      sessionsDone: 0,
-      sessionsTotal,
-      sessionsPerWeek: spw,
-      feePerSession,
-      cycleLabel: isMonthly ? `Tháng hiện tại (${spw}b/tuần → ${sessionsTotal}b/tháng)` : newStudentCycleLabel.trim() || "Đợt 1/2",
-      note: newStudentNote.trim(),
-      updatedAt: new Date().toLocaleDateString("vi-VN"),
+      id: `HV-${Date.now().toString().slice(-5)}`, studentName: newStudentName.trim(), phone: newStudentPhone.trim(),
+      subject: newStudentSubject, planType: newStudentPlan, totalFee, paidAmount, sessionsDone: 0, sessionsTotal,
+      sessionsPerWeek: spw, feePerSession, cycleLabel: isMonthly ? `Tháng hiện tại (${spw}b/tuần → ${sessionsTotal}b/tháng)` : newStudentCycleLabel.trim() || "Đợt 1/2",
+      note: newStudentNote.trim(), updatedAt: new Date().toLocaleDateString("vi-VN"),
     };
     setTuitionRecords((prev) => [record, ...prev]);
-    setNewStudentName(""); setNewStudentPhone(""); setNewStudentNote("");
-    setTuitionNotice(`Đã thêm học viên ${record.studentName}.`);
+    setNewStudentName(""); setNewStudentPhone(""); setNewStudentNote(""); setTuitionNotice(`Đã thêm học viên ${record.studentName}.`);
   }
 
   function handleRecordInstallment(id, actionType) {
-    setTuitionRecords((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        const { expected } = getRecordAmounts(r);
-        const currentPaid = Number(r.paidAmount || 0);
-        if (actionType === "phase1_50") return { ...r, paidAmount: Math.max(currentPaid, Math.round(expected * 0.5)), cycleLabel: "Đã xong đợt 1 (50%)" };
-        if (actionType === "full_100") return { ...r, paidAmount: expected, cycleLabel: "Đã thanh toán đủ" };
-        if (actionType === "reset_month") return { ...r, sessionsDone: 0, sessionsTotal: Number(r.sessionsPerWeek || 2) * 4, paidAmount: 0, cycleLabel: "Tháng mới (Chưa thanh toán)" };
-        return r;
-      })
-    );
+    setTuitionRecords((prev) => prev.map((r) => {
+      if (r.id !== id) return r;
+      const { expected } = getRecordAmounts(r);
+      if (actionType === "full_100") return { ...r, paidAmount: expected, cycleLabel: "Đã thanh toán đủ" };
+      if (actionType === "reset_month") return { ...r, sessionsDone: 0, sessionsTotal: Number(r.sessionsPerWeek || 2) * 4, paidAmount: 0, cycleLabel: "Tháng mới (Chưa thanh toán)" };
+      return r;
+    }));
   }
 
   function handleBumpSession(id) {
-    setTuitionRecords((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        const nextDone = Number(r.sessionsDone || 0) + 1;
-        if (r.planType === "monthly") return { ...r, sessionsDone: nextDone };
-        return { ...r, sessionsDone: Math.min(Number(r.sessionsTotal || 99), nextDone) };
-      })
-    );
+    setTuitionRecords((prev) => prev.map((r) => (r.id !== id ? r : { ...r, sessionsDone: r.planType === "monthly" ? Number(r.sessionsDone || 0) + 1 : Math.min(Number(r.sessionsTotal || 99), Number(r.sessionsDone || 0) + 1) })));
   }
 
-  function handleDeleteTuitionRecord(id) {
-    setTuitionRecords((prev) => prev.filter((r) => r.id !== id));
-  }
-
-  function openShiftForm(shift, preset = null) {
-    setSelectedShift(shift); setShiftNotice(""); setBackupShiftIds([]);
-    if (preset) { setShiftCourse(preset.course_level || "HSK1"); setShiftClassType("group"); }
-  }
+  function handleDeleteTuitionRecord(id) { setTuitionRecords((prev) => prev.filter((r) => r.id !== id)); }
+  function openShiftForm(shift, preset = null) { setSelectedShift(shift); setShiftNotice(""); setBackupShiftIds([]); if (preset) { setShiftCourse(preset.course_level || "HSK1"); setShiftClassType("group"); } }
 
   function toggleCourseShift(shiftId) {
     setSelectedCourseShiftIds((prev) => {
@@ -823,69 +928,40 @@ export default function App() {
     });
   }
 
-  function undoCourseShift() {
-    setCourseShiftHistory((hist) => {
-      if (!hist.length) return hist;
-      setSelectedCourseShiftIds(hist[hist.length - 1]);
-      return hist.slice(0, -1);
-    });
-  }
-
-  function clearCourseShifts() {
-    setSelectedCourseShiftIds((prev) => {
-      if (prev.length) setCourseShiftHistory((hist) => [...hist, prev]);
-      return [];
-    });
-  }
+  function undoCourseShift() { setCourseShiftHistory((hist) => { if (!hist.length) return hist; setSelectedCourseShiftIds(hist[hist.length - 1]); return hist.slice(0, -1); }); }
+  function clearCourseShifts() { setSelectedCourseShiftIds((prev) => { if (prev.length) setCourseShiftHistory((hist) => [...hist, prev]); return []; }); }
 
   async function handleSubmitShiftRequest(e) {
-    e.preventDefault();
-    if (!selectedShift) return;
-    setSubmittingShift(true); setShiftNotice("");
+    e.preventDefault(); if (!selectedShift) return; setSubmittingShift(true); setShiftNotice("");
     const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
     if (shiftClassType === "trial") {
       const existing = trialByShift[selectedShift.id] || [];
-      if (existing.length >= TRIAL_QUOTA) {
-        setShiftNotice(`Ca ${selectedShift.name} đã đủ ${TRIAL_QUOTA}/${TRIAL_QUOTA} học viên chờ học thử.`);
-        setSubmittingShift(false); return;
-      }
+      if (existing.length >= TRIAL_QUOTA) { setShiftNotice(`Ca ${selectedShift.name} đã đủ ${TRIAL_QUOTA}/${TRIAL_QUOTA} học viên chờ học thử.`); setSubmittingShift(false); return; }
       const newTrial = { id: `TRIAL-${Date.now().toString().slice(-6)}`, shift_id: selectedShift.id, day_of_week: selectedShift.dayOfWeek, course_level: shiftCourse, student_name: shiftName.trim(), phone: shiftPhone.trim(), note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}`, status: "waiting" };
-      setTrialWaitlist((prev) => [newTrial, ...prev]);
-      setShiftNotice(`Đã vào danh sách chờ học thử (${existing.length + 1}/${TRIAL_QUOTA}).`);
+      setTrialWaitlist((prev) => [newTrial, ...prev]); setShiftNotice(`Đã vào danh sách chờ học thử (${existing.length + 1}/${TRIAL_QUOTA}).`);
       setShiftName(""); setShiftPhone(""); setShiftNote(""); setSubmittingShift(false); return;
     }
     try {
-      const res = await fetch(`${ADMIN_API_URL}/waitlist`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shift_id: selectedShift.id, day_of_week: selectedShift.dayOfWeek, course_level: shiftCourse, class_type: shiftClassType, desired_sessions: fixedSessions, backup_shift_ids: backupShiftIds, student_name: shiftName, phone: shiftPhone, note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}` }),
-      });
+      const res = await fetch(`${ADMIN_API_URL}/waitlist`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shift_id: selectedShift.id, day_of_week: selectedShift.dayOfWeek, course_level: shiftCourse, class_type: shiftClassType, desired_sessions: fixedSessions, backup_shift_ids: backupShiftIds, student_name: shiftName, phone: shiftPhone, note: `${shiftFormat}${shiftNote ? ` · ${shiftNote}` : ""}` }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.item) setWaitlist((prev) => [data.item, ...prev]);
-      setShiftNotice("Đã ghi nhận yêu cầu. Lylia sẽ liên hệ xác nhận sớm với bạn.");
-      setShiftName(""); setShiftPhone(""); setShiftNote("");
+      setShiftNotice("Đã ghi nhận yêu cầu. Lylia sẽ liên hệ xác nhận sớm với bạn."); setShiftName(""); setShiftPhone(""); setShiftNote("");
     } catch { setShiftNotice("Không gửi được yêu cầu. Vui lòng thử lại hoặc nhắn Zalo."); }
     finally { setSubmittingShift(false); }
   }
 
-  function handleMarkTrialScheduled(shiftId) {
-    setTrialWaitlist((prev) => prev.map((item) => (item.shift_id === shiftId && item.status !== "scheduled" ? { ...item, status: "scheduled" } : item)));
-  }
+  function handleMarkTrialScheduled(shiftId) { setTrialWaitlist((prev) => prev.map((item) => (item.shift_id === shiftId && item.status !== "scheduled" ? { ...item, status: "scheduled" } : item))); }
 
   async function handleAdminLogin(e) {
     e.preventDefault(); setAdminLoginErr("");
     if (!SUPABASE_ANON_KEY) return setAdminLoginErr("Thiếu VITE_SUPABASE_ANON_KEY trên Vercel.");
     setAdminLoggingIn(true);
     try {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-        method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ email: adminEmailInput.trim(), password: adminPasswordInput }),
-      });
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY }, body: JSON.stringify({ email: adminEmailInput.trim(), password: adminPasswordInput }) });
       const data = await res.json();
       if (!res.ok || !data?.access_token) return setAdminLoginErr(data?.error_description || "Đăng nhập admin thất bại.");
-      sessionStorage.setItem("lylia_admin_token", data.access_token);
-      sessionStorage.setItem("lylia_admin_email", data.user?.email || adminEmailInput.trim());
-      setAdminToken(data.access_token); setAdminEmailLogged(data.user?.email || adminEmailInput.trim());
-      setAdminPasswordInput(""); setShowAdminLogin(false); setAdminEditMode(true);
+      sessionStorage.setItem("lylia_admin_token", data.access_token); sessionStorage.setItem("lylia_admin_email", data.user?.email || adminEmailInput.trim());
+      setAdminToken(data.access_token); setAdminEmailLogged(data.user?.email || adminEmailInput.trim()); setAdminPasswordInput(""); setShowAdminLogin(false); setAdminEditMode(true);
     } catch { setAdminLoginErr("Lỗi kết nối khi đăng nhập admin."); }
     finally { setAdminLoggingIn(false); }
   }
@@ -898,14 +974,9 @@ export default function App() {
 
   async function handleSetShiftStatus(shift, nextStatus, { isUndo = false } = {}) {
     if (!isVerifiedAdmin || !adminToken) return setShowAdminLogin(true);
-    const prevStatus = shift.status;
-    const targetDay = shift.dayOfWeek || activeDay;
-    setSavingShiftId(shift.id);
+    const prevStatus = shift.status; const targetDay = shift.dayOfWeek || activeDay; setSavingShiftId(shift.id);
     try {
-      const res = await fetch(`${ADMIN_API_URL}/shifts/${encodeURIComponent(shift.id)}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ day_of_week: targetDay, status: nextStatus, updated_at: new Date().toISOString() }),
-      });
+      const res = await fetch(`${ADMIN_API_URL}/shifts/${encodeURIComponent(shift.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ day_of_week: targetDay, status: nextStatus, updated_at: new Date().toISOString() }) });
       if (!res.ok) return;
       setScheduleByDay((prev) => ({ ...prev, [targetDay]: (prev[targetDay] || []).map((s) => (s.id === shift.id ? { ...s, status: nextStatus, hasDayOverride: true } : s)) }));
       setLastAdminShiftChange(isUndo ? null : { shiftId: shift.id, shiftName: shift.name, dayOfWeek: targetDay, previousStatus: prevStatus, nextStatus });
@@ -918,28 +989,20 @@ export default function App() {
     await handleSetShiftStatus({ id: snap.shiftId, name: snap.shiftName, dayOfWeek: snap.dayOfWeek, status: snap.nextStatus }, snap.previousStatus, { isUndo: true });
   }
 
-  function makePlannerKey(year, week, dayId, baseShiftId) {
-    return `${year}-W${String(week).padStart(2, "0")}-D${dayId}-${baseShiftId}`;
-  }
-
+  function makePlannerKey(year, week, dayId, baseShiftId) { return `${year}-W${String(week).padStart(2, "0")}-D${dayId}-${baseShiftId}`; }
   function startEditPlannerCell(dayId, baseShift) {
     const existing = plannerNotes[makePlannerKey(plannerYear, plannerWeek, dayId, baseShift.id)] || {};
     setEditingCellKey(makePlannerKey(plannerYear, plannerWeek, dayId, baseShift.id));
-    setDraftStudents(existing.students || ""); setDraftLevel(existing.level || "HSK1");
-    setDraftStatus(existing.status || "Đang học"); setDraftMemo(existing.memo || "");
+    setDraftStudents(existing.students || ""); setDraftLevel(existing.level || "HSK1"); setDraftStatus(existing.status || "Đang học"); setDraftMemo(existing.memo || "");
   }
-
   function savePlannerCell(dayId, baseShift) {
     const key = makePlannerKey(plannerYear, plannerWeek, dayId, baseShift.id);
     setPlannerNotes((prev) => ({ ...prev, [key]: { students: draftStudents.trim(), level: draftLevel, status: draftStatus, memo: draftMemo.trim() } }));
     setEditingCellKey(""); setPlannerSavedNotice(`Đã lưu Tuần ${plannerWeek} · ${baseShift.name}.`);
   }
-
   function shiftPlannerWeek(delta) {
-    let nextWeek = plannerWeek + delta;
-    let nextYear = plannerYear;
-    if (nextWeek > 52) { nextWeek = 1; nextYear += 1; }
-    else if (nextWeek < 1) { nextWeek = 52; nextYear -= 1; }
+    let nextWeek = plannerWeek + delta; let nextYear = plannerYear;
+    if (nextWeek > 52) { nextWeek = 1; nextYear += 1; } else if (nextWeek < 1) { nextWeek = 52; nextYear -= 1; }
     setPlannerYear(nextYear); setPlannerWeek(nextWeek); setEditingCellKey("");
   }
 
@@ -948,14 +1011,9 @@ export default function App() {
     try {
       if (APPS_SCRIPT_URL) {
         const orderCode = `LYLIA-${Date.now().toString().slice(-6)}`;
-        await fetch(APPS_SCRIPT_URL, {
-          method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderType: "Đăng ký khóa", name: name.trim(), phone: phone.trim(), email: email.trim(), level: active.label, totalFee: fee, orderCode, note: note.trim() }),
-        });
+        await fetch(APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderType: "Đăng ký khóa", name: name.trim(), phone: phone.trim(), email: email.trim(), level: active.label, totalFee: fee, orderCode, note: note.trim() }) });
         setMsg(`Đăng ký thành công (mã ${orderCode}), Lylia sẽ liên hệ xác nhận lịch học với bạn`);
-      } else {
-        setMsg("Chưa cấu hình VITE_APPS_SCRIPT_URL; bạn có thể liên hệ trực tiếp qua Zalo.");
-      }
+      } else setMsg("Chưa cấu hình VITE_APPS_SCRIPT_URL; bạn có thể liên hệ trực tiếp qua Zalo.");
     } finally { setBusy(false); }
   }
 
@@ -964,68 +1022,44 @@ export default function App() {
     const raw = loginCode.trim();
     const emailHit = allowedEmails.find((x) => x.email === raw.toLowerCase());
     if (emailHit) {
-      setLoginErr("");
-      const deck = decks.find((d) => d.id === emailHit.deckId);
+      setLoginErr(""); const deck = decks.find((d) => d.id === emailHit.deckId);
       setAuth({ code: `EMAIL:${emailHit.email}`, course: ALL.find((c) => c.id === emailHit.courseId) || COURSES[0], deckId: emailHit.deckId || "ALL" });
       if (deck) { setFcLevelFilter(deck.level); setFcDeckFilter(deck.id); }
       go("portal"); return;
     }
     const hit = STUDENT_CODES.find((x) => x.code === raw.toUpperCase() && x.status === "active");
     if (!hit) return setLoginErr("Email chưa được cấp quyền hoặc mã học viên không hợp lệ.");
-    setLoginErr("");
-    setAuth({ code: hit.code, course: ALL.find((c) => c.id === hit.courseId) || COURSES[0], deckId: "ALL" });
-    go("portal");
+    setLoginErr(""); setAuth({ code: hit.code, course: ALL.find((c) => c.id === hit.courseId) || COURSES[0], deckId: "ALL" }); go("portal");
   }
 
   const card = { background: P.white, border: `1px solid ${P.border}`, borderRadius: 22, padding: 24, boxShadow: "0 10px 28px rgba(198,120,156,0.07)" };
   const btnMain = { padding: "11px 18px", borderRadius: 14, border: "none", background: P.deep, color: P.white, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-block" };
   const btnSub = { padding: "11px 18px", borderRadius: 14, border: `1px solid ${P.pink}`, background: P.roseBg, color: P.plum, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-block" };
   const inp = { padding: 11, borderRadius: 12, border: `1px solid ${P.border}`, background: P.bg, color: P.plum, width: "100%", boxSizing: "border-box" };
-
   const activeHub = HSK_HUBS.find((h) => h.level === selectedHubLevel) || HSK_HUBS[0];
 
   const renderNotionEmbed = (url, title) => (
     <div style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <span style={{ fontSize: 12, color: P.soft }}>
-          {notionLightTint ? "Đang áp lớp lọc trắng hồng để khử nền đen của Notion." : "Đang hiển thị nguyên bản Notion."}
-        </span>
+        <span style={{ fontSize: 12, color: P.soft }}>{notionLightTint ? "Đang áp lớp lọc trắng hồng để khử nền đen của Notion." : "Đang hiển thị nguyên bản Notion."}</span>
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={() => setNotionLightTint((v) => !v)} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>
-            {notionLightTint ? "Xem màu gốc Notion" : "Ép tone trắng hồng"}
-          </button>
+          <button type="button" onClick={() => setNotionLightTint((v) => !v)} style={{ ...btnSub, padding: "6px 12px", fontSize: 12 }}>{notionLightTint ? "Xem màu gốc Notion" : "Ép tone trắng hồng"}</button>
           <a href={url} target="_blank" rel="noreferrer" style={{ ...btnMain, padding: "6px 12px", fontSize: 12 }}>Mở tab mới</a>
         </div>
       </div>
       <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", border: `1.5px solid ${P.pink}`, background: P.roseBg }}>
-        <iframe
-          src={url}
-          title={title}
-          width="100%"
-          height="600"
-          frameBorder="0"
-          allowFullScreen
-          style={{ display: "block", border: 0, filter: notionLightTint ? "invert(0.93) hue-rotate(195deg) saturate(1.18) brightness(1.07)" : "none" }}
-        />
-        {notionLightTint && (
-          <div style={{ pointerEvents: "none", position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,240,247,0.22) 0%, rgba(255,247,251,0.08) 100%)", mixBlendMode: "multiply" }} />
-        )}
+        <iframe src={url} title={title} width="100%" height="600" frameBorder="0" allowFullScreen style={{ display: "block", border: 0, filter: notionLightTint ? "invert(0.93) hue-rotate(195deg) saturate(1.18) brightness(1.07)" : "none" }} />
+        {notionLightTint && <div style={{ pointerEvents: "none", position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,240,247,0.22) 0%, rgba(255,247,251,0.08) 100%)", mixBlendMode: "multiply" }} />}
       </div>
     </div>
   );
 
   const renderShiftPoolBadge = (shift) => {
-    const queue = waitlistByShift[shift.id] || [];
-    const tQueue = trialByShift[shift.id] || [];
-    const isAvail = shift.status === "available";
-    const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode);
-    const busyRow = savingShiftId === shift.id;
-
+    const queue = waitlistByShift[shift.id] || []; const tQueue = trialByShift[shift.id] || [];
+    const isAvail = shift.status === "available"; const canEdit = Boolean(isVerifiedAdmin && adminToken && adminEditMode); const busyRow = savingShiftId === shift.id;
     return (
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ padding: "5px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>
-          {isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}
-        </span>
+        <span style={{ padding: "5px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: isAvail ? P.availBg : P.bookedBg, color: isAvail ? P.availText : P.bookedText }}>{isAvail ? "✓ Còn trống" : "🔒 Đã kín lịch"}</span>
         {queue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: P.waitBg, color: P.waitText }}>👥 Chờ {queue.length}/3</span>}
         {tQueue.length > 0 && <span style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: "#FFEAF2", color: P.deep }}>🎓 Học thử {tQueue.length}/{TRIAL_QUOTA}</span>}
         {canEdit && (
@@ -1042,7 +1076,6 @@ export default function App() {
     const pickedQueue = selectedShift ? waitlistByShift[selectedShift.id] || [] : [];
     const pickedTrialQueue = selectedShift ? trialByShift[selectedShift.id] || [] : [];
     const fixedSessions = DEFAULT_SESSIONS_BY_LEVEL[shiftCourse] || 15;
-
     return (
       <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)` }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
@@ -1059,72 +1092,33 @@ export default function App() {
                 <button type="button" onClick={() => setAdminEditMode((v) => !v)} style={btnSub}>{adminEditMode ? "Xong chỉnh sửa" : "Chỉnh sửa lịch học"}</button>
                 <button type="button" onClick={handleAdminLogout} style={{ ...btnSub, fontSize: 12 }}>Thoát admin</button>
               </>
-            ) : (
-              <button type="button" onClick={() => setShowAdminLogin((v) => !v)} style={{ ...btnSub, fontSize: 12 }}>Đăng nhập admin</button>
-            )}
+            ) : <button type="button" onClick={() => setShowAdminLogin((v) => !v)} style={{ ...btnSub, fontSize: 12 }}>Đăng nhập admin</button>}
           </div>
         </div>
-
         {!isVerifiedAdmin && showAdminLogin && (
           <form onSubmit={handleAdminLogin} style={{ marginTop: 14, padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
               <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
               <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Xác nhận"}</button>
-              <button type="button" onClick={() => setShowAdminLogin(false)} style={btnSub}>Đóng</button>
-            </div>
+            <div style={{ display: "flex", gap: 8 }}><button type="submit" disabled={adminLoggingIn} style={btnMain}>{adminLoggingIn ? "Đang đăng nhập..." : "Xác nhận"}</button><button type="button" onClick={() => setShowAdminLogin(false)} style={btnSub}>Đóng</button></div>
             {adminLoginErr && <div style={{ color: "#A62626", fontSize: 13 }}>{adminLoginErr}</div>}
           </form>
         )}
-
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18, marginBottom: 14 }}>
-          {DAYS.map((d) => (
-            <button key={d.id} type="button" onClick={() => { setActiveDay(d.id); setSelectedShift(null); }} style={{ padding: "8px 14px", borderRadius: 999, border: `1px solid ${d.id === activeDay ? P.deep : P.border}`, background: d.id === activeDay ? P.deep : P.white, color: d.id === activeDay ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
-              {d.label}
-            </button>
-          ))}
+          {DAYS.map((d) => <button key={d.id} type="button" onClick={() => { setActiveDay(d.id); setSelectedShift(null); }} style={{ padding: "8px 14px", borderRadius: 999, border: `1px solid ${d.id === activeDay ? P.deep : P.border}`, background: d.id === activeDay ? P.deep : P.white, color: d.id === activeDay ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{d.label}</button>)}
         </div>
-
-        {!hasAnyDayOverride && (
-          <div style={{ background: P.roseBg, border: `1px solid ${P.pink}`, borderRadius: 14, padding: "10px 14px", fontSize: 13, marginBottom: 14, color: P.plum }}>
-            Đang hiển thị khung giờ trống chung; bạn vẫn có thể bấm vào từng ca để ghép nhóm hoặc chờ học thử.
-          </div>
-        )}
-
+        {!hasAnyDayOverride && <div style={{ background: P.roseBg, border: `1px solid ${P.pink}`, borderRadius: 14, padding: "10px 14px", fontSize: 13, marginBottom: 14, color: P.plum }}>Đang hiển thị khung giờ trống chung; bạn vẫn có thể bấm vào từng ca để ghép nhóm hoặc chờ học thử.</div>}
         {!isMobile ? (
           <div style={{ overflowX: "auto", borderRadius: 16, border: `1px solid ${P.border}`, background: P.white }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-              <thead>
-                <tr style={{ background: P.pastel, textAlign: "left", color: P.plum }}>
-                  <th style={{ padding: "12px 16px" }}>Ca học</th>
-                  <th style={{ padding: "12px 16px" }}>Thời gian</th>
-                  <th style={{ padding: "12px 16px" }}>Trạng thái & Hàng chờ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dayShifts.map((s) => (
-                  <tr key={s.id} onClick={() => openShiftForm(s)} style={{ borderTop: `1px solid ${P.border}`, cursor: "pointer", background: selectedShift?.id === s.id ? P.roseBg : P.white }}>
-                    <td style={{ padding: "13px 16px", fontWeight: 600, color: P.plum }}>{s.name}</td>
-                    <td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td>
-                    <td style={{ padding: "13px 16px" }}>{renderShiftPoolBadge(s)}</td>
-                  </tr>
-                ))}
-              </tbody>
+              <thead><tr style={{ background: P.pastel, textAlign: "left", color: P.plum }}><th style={{ padding: "12px 16px" }}>Ca học</th><th style={{ padding: "12px 16px" }}>Thời gian</th><th style={{ padding: "12px 16px" }}>Trạng thái & Hàng chờ</th></tr></thead>
+              <tbody>{dayShifts.map((s) => <tr key={s.id} onClick={() => openShiftForm(s)} style={{ borderTop: `1px solid ${P.border}`, cursor: "pointer", background: selectedShift?.id === s.id ? P.roseBg : P.white }}><td style={{ padding: "13px 16px", fontWeight: 600, color: P.plum }}>{s.name}</td><td style={{ padding: "13px 16px", color: P.soft }}>{s.start} – {s.end}</td><td style={{ padding: "13px 16px" }}>{renderShiftPoolBadge(s)}</td></tr>)}</tbody>
             </table>
           </div>
         ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            {dayShifts.map((s) => (
-              <div key={s.id} onClick={() => openShiftForm(s)} style={{ padding: 14, borderRadius: 16, border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`, background: selectedShift?.id === s.id ? P.roseBg : P.white, display: "grid", gap: 8, cursor: "pointer" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>{s.name}</strong><span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span></div>
-                {renderShiftPoolBadge(s)}
-              </div>
-            ))}
-          </div>
+          <div style={{ display: "grid", gap: 10 }}>{dayShifts.map((s) => <div key={s.id} onClick={() => openShiftForm(s)} style={{ padding: 14, borderRadius: 16, border: `1px solid ${selectedShift?.id === s.id ? P.deep : P.border}`, background: selectedShift?.id === s.id ? P.roseBg : P.white, display: "grid", gap: 8, cursor: "pointer" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>{s.name}</strong><span style={{ fontSize: 13, color: P.soft }}>{s.start}–{s.end}</span></div>{renderShiftPoolBadge(s)}</div>)}</div>
         )}
-
         {selectedShift && (
           <div style={{ marginTop: 18, padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -1135,9 +1129,7 @@ export default function App() {
                 <button type="button" onClick={() => setSelectedShift(null)} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
               </div>
             </div>
-            {shiftClassType === "trial" && isVerifiedAdmin && pickedTrialQueue.length > 0 && (
-              <button type="button" onClick={() => handleMarkTrialScheduled(selectedShift.id)} style={{ ...btnMain, width: "fit-content", fontSize: 12 }}>Đã mở buổi học thử (reset)</button>
-            )}
+            {shiftClassType === "trial" && isVerifiedAdmin && pickedTrialQueue.length > 0 && <button type="button" onClick={() => handleMarkTrialScheduled(selectedShift.id)} style={{ ...btnMain, width: "fit-content", fontSize: 12 }}>Đã mở buổi học thử (reset)</button>}
             <form onSubmit={handleSubmitShiftRequest} style={{ display: "grid", gap: 10 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
                 <select value={shiftCourse} onChange={(e) => setShiftCourse(e.target.value)} style={inp}><option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option></select>
@@ -1153,7 +1145,6 @@ export default function App() {
             </form>
           </div>
         )}
-
         {(shiftNotice || (isVerifiedAdmin && lastAdminShiftChange)) && (
           <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span>{shiftNotice}</span>
@@ -1165,107 +1156,27 @@ export default function App() {
   };
 
   const renderAdminPlannerPage = () => {
-    if (!isVerifiedAdmin) {
-      return (
-        <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}>
-          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Sổ lịch theo dõi (Chỉ Admin)</h1>
-          <form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}>
-            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
-            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
-            <button type="submit" disabled={adminLoggingIn} style={btnMain}>Đăng nhập admin</button>
-          </form>
-        </section>
-      );
-    }
-
-    const activeEditMeta = (() => {
-      if (!editingCellKey) return null;
-      for (const d of DAYS) {
-        for (const s of BASE_SHIFTS) {
-          if (makePlannerKey(plannerYear, plannerWeek, d.id, s.id) === editingCellKey) return { day: d, shift: s };
-        }
-      }
-      return null;
-    })();
-
+    if (!isVerifiedAdmin) return <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}><h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Sổ lịch theo dõi (Chỉ Admin)</h1><form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}><input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} /><input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} /><button type="submit" disabled={adminLoggingIn} style={btnMain}>Đăng nhập admin</button></form></section>;
+    const activeEditMeta = (() => { if (!editingCellKey) return null; for (const d of DAYS) for (const s of BASE_SHIFTS) if (makePlannerKey(plannerYear, plannerWeek, d.id, s.id) === editingCellKey) return { day: d, shift: s }; return null; })();
     return (
       <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)`, display: "grid", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>SỔ LỊCH 52 TUẦN</span>
-            <h1 style={{ margin: "8px 0 2px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.plum }}>Bảng lịch học viên theo tuần</h1>
-            <p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate})</p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button type="button" onClick={() => go("admin-tuition")} style={btnSub}>Sang trang Học phí</button>
-            <button type="button" onClick={() => shiftPlannerWeek(-1)} style={btnSub}>← Tuần trước</button>
-            <select value={plannerWeek} onChange={(e) => { setPlannerWeek(Number(e.target.value)); setEditingCellKey(""); }} style={{ ...inp, width: "auto", padding: "9px 12px", fontWeight: 600 }}>
-              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Tuần {w}</option>)}
-            </select>
-            <button type="button" onClick={() => shiftPlannerWeek(1)} style={btnMain}>Lật tuần sau →</button>
-          </div>
+          <div><span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>SỔ LỊCH 52 TUẦN</span><h1 style={{ margin: "8px 0 2px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.plum }}>Bảng lịch học viên theo tuần</h1><p style={{ margin: 0, color: P.soft, fontSize: 13 }}>Tuần {plannerWeek}/52 · {plannerYear} ({weekDates[0]?.labelDate} – {weekDates[6]?.labelDate})</p></div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><button type="button" onClick={() => go("admin-tuition")} style={btnSub}>Sang trang Học phí</button><button type="button" onClick={() => shiftPlannerWeek(-1)} style={btnSub}>← Tuần trước</button><select value={plannerWeek} onChange={(e) => { setPlannerWeek(Number(e.target.value)); setEditingCellKey(""); }} style={{ ...inp, width: "auto", padding: "9px 12px", fontWeight: 600 }}>{Array.from({ length: 52 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Tuần {w}</option>)}</select><button type="button" onClick={() => shiftPlannerWeek(1)} style={btnMain}>Lật tuần sau →</button></div>
         </div>
-
         <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.pink}`, background: P.white }}>
           <table style={{ width: "100%", minWidth: 860, borderCollapse: "collapse", fontSize: 12.5 }}>
-            <thead>
-              <tr style={{ background: P.pastel }}>
-                <th style={{ padding: "12px", textAlign: "left", position: "sticky", left: 0, background: P.pastel, zIndex: 2, borderRight: `1px solid ${P.pink}`, width: 135 }}>Ca / Giờ</th>
-                {weekDates.map((d) => (
-                  <th key={d.id} style={{ padding: "10px", textAlign: "left", borderRight: `1px solid ${P.border}`, minWidth: 112 }}>
-                    <div style={{ fontWeight: 700, color: P.plum }}>{d.label}</div>
-                    <div style={{ fontSize: 11, color: P.soft, fontWeight: 500 }}>{d.labelDate}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {BASE_SHIFTS.map((baseShift) => (
-                <tr key={baseShift.id} style={{ borderTop: `1px solid ${P.border}` }}>
-                  <td style={{ padding: "10px 12px", position: "sticky", left: 0, background: P.roseBg, zIndex: 1, borderRight: `1px solid ${P.pink}`, verticalAlign: "top" }}>
-                    <div style={{ fontWeight: 700, color: P.plum }}>{baseShift.name}</div>
-                    <div style={{ fontSize: 11, color: P.soft }}>{baseShift.start}–{baseShift.end}</div>
-                  </td>
-                  {weekDates.map((d) => {
-                    const key = makePlannerKey(plannerYear, plannerWeek, d.id, baseShift.id);
-                    const entry = plannerNotes[key] || {};
-                    const isSelected = editingCellKey === key;
-                    const hasContent = Boolean(entry.students || entry.memo);
-                    const levelKey = entry.level || "HSK1";
-                    const pastel = getCoursePastel(levelKey);
-                    return (
-                      <td key={key} onClick={() => startEditPlannerCell(d.id, baseShift)} style={{ padding: "8px 9px", borderRight: `1px solid ${P.border}`, verticalAlign: "top", cursor: "pointer", background: isSelected ? P.pastel : hasContent ? pastel.bg : P.white }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: pastel.badgeBg, color: pastel.text }}>{levelKey}</span>
-                          <span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span>
-                        </div>
-                        <div style={{ fontWeight: 600, color: hasContent ? P.plum : "#B8A3B2", lineHeight: 1.35, minHeight: 28 }}>{entry.students || "+ Ghi học viên"}</div>
-                        {entry.memo && <div style={{ fontSize: 11, color: P.soft, marginTop: 3 }}>{entry.memo}</div>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
+            <thead><tr style={{ background: P.pastel }}><th style={{ padding: "12px", textAlign: "left", position: "sticky", left: 0, background: P.pastel, zIndex: 2, borderRight: `1px solid ${P.pink}`, width: 135 }}>Ca / Giờ</th>{weekDates.map((d) => <th key={d.id} style={{ padding: "10px", textAlign: "left", borderRight: `1px solid ${P.border}`, minWidth: 112 }}><div style={{ fontWeight: 700, color: P.plum }}>{d.label}</div><div style={{ fontSize: 11, color: P.soft, fontWeight: 500 }}>{d.labelDate}</div></th>)}</tr></thead>
+            <tbody>{BASE_SHIFTS.map((baseShift) => <tr key={baseShift.id} style={{ borderTop: `1px solid ${P.border}` }}><td style={{ padding: "10px 12px", position: "sticky", left: 0, background: P.roseBg, zIndex: 1, borderRight: `1px solid ${P.pink}`, verticalAlign: "top" }}><div style={{ fontWeight: 700, color: P.plum }}>{baseShift.name}</div><div style={{ fontSize: 11, color: P.soft }}>{baseShift.start}–{baseShift.end}</div></td>{weekDates.map((d) => { const key = makePlannerKey(plannerYear, plannerWeek, d.id, baseShift.id); const entry = plannerNotes[key] || {}; const isSelected = editingCellKey === key; const hasContent = Boolean(entry.students || entry.memo); const levelKey = entry.level || "HSK1"; const pastel = getCoursePastel(levelKey); return <td key={key} onClick={() => startEditPlannerCell(d.id, baseShift)} style={{ padding: "8px 9px", borderRight: `1px solid ${P.border}`, verticalAlign: "top", cursor: "pointer", background: isSelected ? P.pastel : hasContent ? pastel.bg : P.white }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}><span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: pastel.badgeBg, color: pastel.text }}>{levelKey}</span><span style={{ fontSize: 10, color: P.soft }}>{entry.status || "Trống"}</span></div><div style={{ fontWeight: 600, color: hasContent ? P.plum : "#B8A3B2", lineHeight: 1.35, minHeight: 28 }}>{entry.students || "+ Ghi học viên"}</div>{entry.memo && <div style={{ fontSize: 11, color: P.soft, marginTop: 3 }}>{entry.memo}</div>}</td>; })}</tr>)}</tbody>
           </table>
         </div>
-
         {activeEditMeta && (
           <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.deep}`, display: "grid", gap: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <strong>Sửa ô: Tuần {plannerWeek}/{plannerYear} · {activeEditMeta.day.label} · {activeEditMeta.shift.name}</strong>
-              <button type="button" onClick={() => setEditingCellKey("")} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button>
-            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>Sửa ô: Tuần {plannerWeek}/{plannerYear} · {activeEditMeta.day.label} · {activeEditMeta.shift.name}</strong><button type="button" onClick={() => setEditingCellKey("")} style={{ background: "none", border: "none", color: P.soft, cursor: "pointer" }}>Đóng</button></div>
             <input placeholder="Ai học buổi này?" value={draftStudents} onChange={(e) => setDraftStudents(e.target.value)} style={inp} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
-              <select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}><option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option><option value="Toán 8">Toán 8</option><option value="Toán 11">Toán 11</option></select>
-              <select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}><option value="Đang học">Đang học</option><option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option><option value="Trống ca">Trống ca</option></select>
-            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}><select value={draftLevel} onChange={(e) => setDraftLevel(e.target.value)} style={inp}><option value="HSK1">HSK1</option><option value="HSK2">HSK2</option><option value="HSK3">HSK3</option><option value="HSK4">HSK4</option><option value="Toán 8">Toán 8</option><option value="Toán 11">Toán 11</option></select><select value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)} style={inp}><option value="Đang học">Đang học</option><option value="Đủ 5 người chờ thử">Đủ 5 người chờ thử</option><option value="Trống ca">Trống ca</option></select></div>
             <input placeholder="Ghi chú bài học / học phí" value={draftMemo} onChange={(e) => setDraftMemo(e.target.value)} style={inp} />
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" onClick={() => savePlannerCell(activeEditMeta.day.id, activeEditMeta.shift)} style={btnMain}>Lưu ô</button>
-              <button type="button" onClick={() => { const key = makePlannerKey(plannerYear, plannerWeek, activeEditMeta.day.id, activeEditMeta.shift.id); setPlannerNotes((prev) => { const next = { ...prev }; delete next[key]; return next; }); setEditingCellKey(""); }} style={btnSub}>Xóa ô</button>
-            </div>
+            <div style={{ display: "flex", gap: 8 }}><button type="button" onClick={() => savePlannerCell(activeEditMeta.day.id, activeEditMeta.shift)} style={btnMain}>Lưu ô</button><button type="button" onClick={() => { const key = makePlannerKey(plannerYear, plannerWeek, activeEditMeta.day.id, activeEditMeta.shift.id); setPlannerNotes((prev) => { const next = { ...prev }; delete next[key]; return next; }); setEditingCellKey(""); }} style={btnSub}>Xóa ô</button></div>
           </div>
         )}
         {plannerSavedNotice && <div style={{ padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 13 }}>{plannerSavedNotice}</div>}
@@ -1274,43 +1185,21 @@ export default function App() {
   };
 
   const renderAdminTuitionPage = () => {
-    if (!isVerifiedAdmin) {
-      return (
-        <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}>
-          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Sổ theo dõi học phí (Chỉ Admin)</h1>
-          <form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}>
-            <input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} />
-            <input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} />
-            <button type="submit" disabled={adminLoggingIn} style={btnMain}>Đăng nhập admin</button>
-          </form>
-        </section>
-      );
-    }
-
+    if (!isVerifiedAdmin) return <section style={{ ...card, maxWidth: 520, margin: "0 auto", display: "grid", gap: 12 }}><h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Sổ theo dõi học phí (Chỉ Admin)</h1><form onSubmit={handleAdminLogin} style={{ display: "grid", gap: 10 }}><input type="email" required placeholder="Email admin" value={adminEmailInput} onChange={(e) => setAdminEmailInput(e.target.value)} style={inp} /><input type="password" required placeholder="Mật khẩu" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)} style={inp} /><button type="submit" disabled={adminLoggingIn} style={btnMain}>Đăng nhập admin</button></form></section>;
     const isMonthlyForm = newStudentPlan === "monthly";
-
     return (
       <section style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)`, display: "grid", gap: 18 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>CHỈ ADMIN</span>
-            <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28, color: P.plum }}>Tổng hợp tình trạng nộp học phí</h1>
-          </div>
-          <button type="button" onClick={() => go("admin-planner")} style={btnSub}>Mở sổ lịch 52 tuần</button>
-        </div>
-
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}><div><span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>CHỈ ADMIN</span><h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28, color: P.plum }}>Tổng hợp tình trạng nộp học phí</h1></div><button type="button" onClick={() => go("admin-planner")} style={btnSub}>Mở sổ lịch 52 tuần</button></div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}><div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>ĐÃ THU</div><div style={{ fontSize: 18, fontWeight: 700, color: P.availText, marginTop: 4 }}>{vnd(tuitionSummary.totalPaid)}</div></div>
           <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}><div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>CÒN PHẢI THU</div><div style={{ fontSize: 18, fontWeight: 700, color: P.deep, marginTop: 4 }}>{vnd(tuitionSummary.totalRemaining)}</div></div>
           <div style={{ padding: 14, borderRadius: 16, background: P.white, border: `1px solid ${P.border}` }}><div style={{ fontSize: 11, color: P.soft, fontWeight: 700 }}>HV CHƯA ĐỦ</div><div style={{ fontSize: 18, fontWeight: 700, color: P.plum, marginTop: 4 }}>{tuitionSummary.unpaidCount} HV</div></div>
           <div style={{ padding: 14, borderRadius: 16, background: P.pastel, border: `1px solid ${P.pink}` }}><div style={{ fontSize: 11, color: P.plum, fontWeight: 700 }}>CẢNH BÁO ĐỢT 2</div><div style={{ fontSize: 18, fontWeight: 700, color: P.plum, marginTop: 4 }}>{tuitionSummary.phase2Alerts} HV</div></div>
         </div>
-
         <form onSubmit={handleAddTuitionRecord} style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 10 }}>
           <strong style={{ fontSize: 14, color: P.plum }}>+ Thêm học viên vào sổ học phí</strong>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}>
-            <input required placeholder="Họ tên học viên" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} style={inp} />
-            <input placeholder="SĐT / Zalo" value={newStudentPhone} onChange={(e) => setNewStudentPhone(e.target.value)} style={inp} />
+            <input required placeholder="Họ tên học viên" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} style={inp} /><input placeholder="SĐT / Zalo" value={newStudentPhone} onChange={(e) => setNewStudentPhone(e.target.value)} style={inp} />
             <select value={newStudentSubject} onChange={(e) => setNewStudentSubject(e.target.value)} style={inp}>{SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
             <select value={newStudentPlan} onChange={(e) => setNewStudentPlan(e.target.value)} style={inp}><option value="two_installments">Chia 2 đợt (50% - 50%)</option><option value="lump_sum">Đóng 1 cục (100%)</option><option value="monthly">Theo tháng / tính từng buổi</option></select>
           </div>
@@ -1329,48 +1218,13 @@ export default function App() {
               <input placeholder="Đợt hiện tại" value={newStudentCycleLabel} onChange={(e) => setNewStudentCycleLabel(e.target.value)} style={inp} />
             </div>
           )}
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <input placeholder="Ghi chú" value={newStudentNote} onChange={(e) => setNewStudentNote(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
-            <button type="submit" style={btnMain}>Lưu học viên</button>
-          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><input placeholder="Ghi chú" value={newStudentNote} onChange={(e) => setNewStudentNote(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} /><button type="submit" style={btnMain}>Lưu học viên</button></div>
         </form>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input placeholder="Tìm tên, SĐT..." value={tuitionSearch} onChange={(e) => setTuitionSearch(e.target.value)} style={{ ...inp, width: 220 }} />
-          <select value={tuitionSubjectFilter} onChange={(e) => setTuitionSubjectFilter(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả môn</option>{SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-          <select value={tuitionStatusFilter} onChange={(e) => setTuitionStatusFilter(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả trạng thái</option><option value="DUE">Chưa đủ</option><option value="PHASE2_ALERT">Chạm buổi 15</option><option value="PAID">Đã thanh toán</option></select>
-        </div>
-
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input placeholder="Tìm tên, SĐT..." value={tuitionSearch} onChange={(e) => setTuitionSearch(e.target.value)} style={{ ...inp, width: 220 }} /><select value={tuitionSubjectFilter} onChange={(e) => setTuitionSubjectFilter(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả môn</option>{SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}</select><select value={tuitionStatusFilter} onChange={(e) => setTuitionStatusFilter(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả trạng thái</option><option value="DUE">Chưa đủ</option><option value="PHASE2_ALERT">Chạm buổi 15</option><option value="PAID">Đã thanh toán</option></select></div>
         <div style={{ overflowX: "auto", borderRadius: 18, border: `1px solid ${P.border}`, background: P.white }}>
           <table style={{ width: "100%", minWidth: 920, borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr style={{ background: P.pastel, textAlign: "left" }}>
-                <th style={{ padding: "12px" }}>Học viên</th><th style={{ padding: "12px" }}>Môn</th><th style={{ padding: "12px" }}>Hình thức</th><th style={{ padding: "12px" }}>Buổi</th><th style={{ padding: "12px" }}>Tiền</th><th style={{ padding: "12px" }}>Trạng thái</th><th style={{ padding: "12px" }}>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTuitionRecords.map((r) => {
-                const { expected, paid, remaining } = getRecordAmounts(r);
-                const isMonthly = r.planType === "monthly";
-                return (
-                  <tr key={r.id} style={{ borderTop: `1px solid ${P.border}` }}>
-                    <td style={{ padding: "11px 12px" }}><b>{r.studentName}</b><div style={{ fontSize: 11, color: P.soft }}>{r.phone || "—"}</div></td>
-                    <td style={{ padding: "11px 12px", fontWeight: 600 }}>{r.subject}</td>
-                    <td style={{ padding: "11px 12px" }}>{isMonthly ? `Tháng (${vnd(r.feePerSession)}/b)` : r.planType === "lump_sum" ? "1 cục" : "2 đợt"}</td>
-                    <td style={{ padding: "11px 12px" }}><b>{r.sessionsDone}</b>/{r.sessionsTotal} <button type="button" onClick={() => handleBumpSession(r.id)} style={{ marginLeft: 4, padding: "3px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.roseBg, color: P.deep, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+1</button></td>
-                    <td style={{ padding: "11px 12px" }}><div>Tổng: {vnd(expected)}</div><div style={{ fontSize: 11, color: P.availText }}>Đã thu: {vnd(paid)}</div></td>
-                    <td style={{ padding: "11px 12px", fontWeight: 700, color: remaining > 0 ? P.deep : P.availText }}>{remaining > 0 ? `Còn ${vnd(remaining)}` : "Đã đủ"}</td>
-                    <td style={{ padding: "11px 12px" }}>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {remaining > 0 && <button type="button" onClick={() => handleRecordInstallment(r.id, "full_100")} style={{ padding: "5px 8px", borderRadius: 8, border: "none", background: P.deep, color: P.white, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đủ 100%</button>}
-                        {isMonthly && <button type="button" onClick={() => handleRecordInstallment(r.id, "reset_month")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.pastel, fontSize: 11, cursor: "pointer" }}>Tháng mới</button>}
-                        <button type="button" onClick={() => handleDeleteTuitionRecord(r.id)} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.soft, fontSize: 11, cursor: "pointer" }}>Xóa</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
+            <thead><tr style={{ background: P.pastel, textAlign: "left" }}><th style={{ padding: "12px" }}>Học viên</th><th style={{ padding: "12px" }}>Môn</th><th style={{ padding: "12px" }}>Hình thức</th><th style={{ padding: "12px" }}>Buổi</th><th style={{ padding: "12px" }}>Tiền</th><th style={{ padding: "12px" }}>Trạng thái</th><th style={{ padding: "12px" }}>Thao tác</th></tr></thead>
+            <tbody>{filteredTuitionRecords.map((r) => { const { expected, paid, remaining } = getRecordAmounts(r); const isMonthly = r.planType === "monthly"; return <tr key={r.id} style={{ borderTop: `1px solid ${P.border}` }}><td style={{ padding: "11px 12px" }}><b>{r.studentName}</b><div style={{ fontSize: 11, color: P.soft }}>{r.phone || "—"}</div></td><td style={{ padding: "11px 12px", fontWeight: 600 }}>{r.subject}</td><td style={{ padding: "11px 12px" }}>{isMonthly ? `Tháng (${vnd(r.feePerSession)}/b)` : r.planType === "lump_sum" ? "1 cục" : "2 đợt"}</td><td style={{ padding: "11px 12px" }}><b>{r.sessionsDone}</b>/{r.sessionsTotal} <button type="button" onClick={() => handleBumpSession(r.id)} style={{ marginLeft: 4, padding: "3px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.roseBg, color: P.deep, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+1</button></td><td style={{ padding: "11px 12px" }}><div>Tổng: {vnd(expected)}</div><div style={{ fontSize: 11, color: P.availText }}>Đã thu: {vnd(paid)}</div></td><td style={{ padding: "11px 12px", fontWeight: 700, color: remaining > 0 ? P.deep : P.availText }}>{remaining > 0 ? `Còn ${vnd(remaining)}` : "Đã đủ"}</td><td style={{ padding: "11px 12px" }}><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{remaining > 0 && <button type="button" onClick={() => handleRecordInstallment(r.id, "full_100")} style={{ padding: "5px 8px", borderRadius: 8, border: "none", background: P.deep, color: P.white, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Đủ 100%</button>}{isMonthly && <button type="button" onClick={() => handleRecordInstallment(r.id, "reset_month")} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.pink}`, background: P.pastel, fontSize: 11, cursor: "pointer" }}>Tháng mới</button>}<button type="button" onClick={() => handleDeleteTuitionRecord(r.id)} style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.soft, fontSize: 11, cursor: "pointer" }}>Xóa</button></div></td></tr>; })}</tbody>
           </table>
         </div>
         {tuitionNotice && <div style={{ padding: 12, borderRadius: 12, background: P.pastel, fontWeight: 600, fontSize: 13 }}>{tuitionNotice}</div>}
@@ -1380,115 +1234,41 @@ export default function App() {
 
   const renderFlashcardSection = ({ requireStudentAuth = false } = {}) => {
     if (requireStudentAuth && !auth && !isVerifiedAdmin) {
-      return (
-        <section style={{ ...card, background: P.roseBg, display: "grid", gap: 10 }}>
-          <strong style={{ fontSize: 16, color: P.plum }}>Bộ Flashcard dành cho học viên được cấp quyền</strong>
-          <p style={{ margin: 0, fontSize: 13.5, color: P.soft }}>Nhập email đã được cấp quyền ở Trang chủ hoặc Đăng nhập để xem bộ Flashcard được giao.</p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" onClick={() => go("home")} style={btnMain}>Nhập email ở Trang chủ</button>
-            <button type="button" onClick={() => go("login")} style={btnSub}>Đăng nhập</button>
-          </div>
-        </section>
-      );
+      return <section style={{ ...card, background: P.roseBg, display: "grid", gap: 10 }}><strong style={{ fontSize: 16, color: P.plum }}>Bộ Flashcard dành cho học viên được cấp quyền</strong><p style={{ margin: 0, fontSize: 13.5, color: P.soft }}>Nhập email đã được cấp quyền ở Trang chủ hoặc Đăng nhập để xem bộ Flashcard được giao.</p><div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><button type="button" onClick={() => go("home")} style={btnMain}>Nhập email ở Trang chủ</button><button type="button" onClick={() => go("login")} style={btnSub}>Đăng nhập</button></div></section>;
     }
-
     const activeDeckObj = decks.find((d) => d.id === fcDeckFilter);
-    const previewCount = parseBulkLines(bulkText, activeDeckObj || decks[0]).length;
+    const readyBulkCount = bulkRows.filter((r) => r.hanzi.trim() && r.meaning.trim()).length;
 
     return (
       <section id="flashcard-builder" style={{ ...card, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)`, display: "grid", gap: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>
-              FLASHCARD PHÂN TẦNG · {learnedCount}/{flashcards.length} ĐÃ THUỘC · AUTO PINYIN (NO NPM)
-            </span>
-            <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.plum }}>
-              Tạo bộ Flashcard theo HSK & Tập con
-            </h2>
-            <p style={{ margin: 0, color: P.soft, fontSize: 13.5 }}>
-              {activeDeckObj ? `${activeDeckObj.level} · ${activeDeckObj.title}` : fcLevelFilter !== "ALL" ? `Tất cả tập con của ${fcLevelFilter}` : "Tất cả cấp độ"} · Hỗ trợ tạo hàng loạt theo từng dòng.
-            </p>
+            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>FLASHCARD PHÂN TẦNG · {learnedCount}/{flashcards.length} ĐÃ THUỘC · PINYIN MỌI CẤP ĐỘ</span>
+            <h2 style={{ margin: "10px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 26, color: P.plum }}>Tạo bộ Flashcard theo HSK & Tập con</h2>
+            <p style={{ margin: 0, color: P.soft, fontSize: 13.5 }}>{activeDeckObj ? `${activeDeckObj.level} · ${activeDeckObj.title}` : fcLevelFilter !== "ALL" ? `Tất cả tập con của ${fcLevelFilter}` : "Tất cả cấp độ"} · Tự động Pinyin cho cả từ nâng cao.</p>
           </div>
           <button type="button" onClick={handleShuffleFlashcards} style={btnSub}>Trộn thẻ</button>
         </div>
 
-        {/* Tầng 1 & 2: Bộ lọc Cấp độ + Tập con */}
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: P.soft }}>Cấp độ:</span>
-            {["ALL", ...HSK_LEVELS].map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => { setFcLevelFilter(lvl); setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }}
-                style={{ padding: "6px 14px", borderRadius: 999, border: `1px solid ${fcLevelFilter === lvl ? P.deep : P.pink}`, background: fcLevelFilter === lvl ? P.deep : P.white, color: fcLevelFilter === lvl ? P.white : P.ink, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
-              >
-                {lvl === "ALL" ? `Tất cả (${flashcards.length})` : `${lvl} (${flashcards.filter((f) => f.level === lvl).length})`}
-              </button>
-            ))}
+            {["ALL", ...HSK_LEVELS].map((lvl) => <button key={lvl} type="button" onClick={() => { setFcLevelFilter(lvl); setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }} style={{ padding: "6px 14px", borderRadius: 999, border: `1px solid ${fcLevelFilter === lvl ? P.deep : P.pink}`, background: fcLevelFilter === lvl ? P.deep : P.white, color: fcLevelFilter === lvl ? P.white : P.ink, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>{lvl === "ALL" ? `Tất cả (${flashcards.length})` : `${lvl} (${flashcards.filter((f) => f.level === lvl).length})`}</button>)}
           </div>
-
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: P.soft }}>Tập con:</span>
-            <button
-              type="button"
-              onClick={() => { setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }}
-              style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === "ALL" ? P.deep : P.border}`, background: fcDeckFilter === "ALL" ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}
-            >
-              Tất cả bài
-            </button>
-            {decksInLevel.map((d) => {
-              const count = flashcards.filter((f) => f.deckId === d.id).length;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => { setFcDeckFilter(d.id); setFcIndex(0); setFcFlipped(false); }}
-                  style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === d.id ? P.deep : P.pink}`, background: fcDeckFilter === d.id ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}
-                >
-                  {fcLevelFilter === "ALL" ? `${d.level} · ` : ""}{d.title} ({count})
-                </button>
-              );
-            })}
+            <button type="button" onClick={() => { setFcDeckFilter("ALL"); setFcIndex(0); setFcFlipped(false); }} style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === "ALL" ? P.deep : P.border}`, background: fcDeckFilter === "ALL" ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}>Tất cả bài</button>
+            {decksInLevel.map((d) => { const count = flashcards.filter((f) => f.deckId === d.id).length; return <button key={d.id} type="button" onClick={() => { setFcDeckFilter(d.id); setFcIndex(0); setFcFlipped(false); }} style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${fcDeckFilter === d.id ? P.deep : P.pink}`, background: fcDeckFilter === d.id ? P.pastel : P.white, color: P.plum, fontWeight: 600, fontSize: 12, cursor: "pointer" }}>{fcLevelFilter === "ALL" ? `${d.level} · ` : ""}{d.title} ({count})</button>; })}
           </div>
         </div>
 
-        {/* Thẻ lật 2 mặt */}
         {currentCard ? (
           <div style={{ display: "grid", gap: 12, maxWidth: 620, margin: "0 auto", width: "100%" }}>
-            <div
-              onClick={() => setFcFlipped((v) => !v)}
-              style={{
-                minHeight: 220, borderRadius: 24, padding: 28, cursor: "pointer",
-                background: fcFlipped ? `linear-gradient(135deg, ${P.pastel} 0%, ${P.roseBg} 100%)` : P.white,
-                border: `1.5px solid ${P.pink}`, boxShadow: "0 12px 28px rgba(198,120,156,0.12)",
-                display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", textAlign: "center",
-              }}
-            >
-              <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: P.soft }}>
-                <span style={{ padding: "3px 10px", borderRadius: 999, background: P.pastel, color: P.availText, fontWeight: 700 }}>
-                  {currentCard.level} · {decks.find((d) => d.id === currentCard.deckId)?.title || "Bài học"}
-                </span>
-                <span>{fcFlipped ? "Mặt sau (bấm để lật)" : "Mặt trước (bấm để lật)"}</span>
-              </div>
-
-              {!fcFlipped ? (
-                <div style={{ margin: "16px 0" }}>
-                  <div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: 52, color: P.plum, fontWeight: 500 }}>{currentCard.hanzi}</div>
-                  <div style={{ fontSize: 13, color: P.soft, marginTop: 8 }}>Chạm vào thẻ để xem Pinyin & nghĩa</div>
-                </div>
-              ) : (
-                <div style={{ margin: "12px 0", display: "grid", gap: 6 }}>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: P.plum }}>{currentCard.hanzi}</div>
-                  <div style={{ fontSize: 16, fontStyle: "italic", color: P.deep }}>{currentCard.pinyin || "—"}</div>
-                  <div style={{ fontSize: 18, fontWeight: 600, color: P.ink }}>{currentCard.meaning}</div>
-                  {currentCard.example && <div style={{ fontSize: 13, color: P.soft, marginTop: 4 }}>Ví dụ: {currentCard.example}</div>}
-                </div>
-              )}
-
+            <div onClick={() => setFcFlipped((v) => !v)} style={{ minHeight: 220, borderRadius: 24, padding: 28, cursor: "pointer", background: fcFlipped ? `linear-gradient(135deg, ${P.pastel} 0%, ${P.roseBg} 100%)` : P.white, border: `1.5px solid ${P.pink}`, boxShadow: "0 12px 28px rgba(198,120,156,0.12)", display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", textAlign: "center" }}>
+              <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: P.soft }}><span style={{ padding: "3px 10px", borderRadius: 999, background: P.pastel, color: P.availText, fontWeight: 700 }}>{currentCard.level} · {decks.find((d) => d.id === currentCard.deckId)?.title || "Bài học"}</span><span>{fcFlipped ? "Mặt sau (bấm để lật)" : "Mặt trước (bấm để lật)"}</span></div>
+              {!fcFlipped ? <div style={{ margin: "16px 0" }}><div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: 52, color: P.plum, fontWeight: 500 }}>{currentCard.hanzi}</div><div style={{ fontSize: 13, color: P.soft, marginTop: 8 }}>Chạm vào thẻ để xem Pinyin & nghĩa</div></div> : <div style={{ margin: "12px 0", display: "grid", gap: 6 }}><div style={{ fontSize: 22, fontWeight: 700, color: P.plum }}>{currentCard.hanzi}</div><div style={{ fontSize: 16, fontStyle: "italic", color: P.deep }}>{currentCard.pinyin || "—"}</div><div style={{ fontSize: 18, fontWeight: 600, color: P.ink }}>{currentCard.meaning}</div>{currentCard.example && <div style={{ fontSize: 13, color: P.soft, marginTop: 4 }}>Ví dụ: {currentCard.example}</div>}</div>}
               <div style={{ fontSize: 11.5, color: P.soft }}>Thẻ {(fcIndex % filteredFlashcards.length) + 1} / {filteredFlashcards.length}</div>
             </div>
-
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
               <button type="button" onClick={() => { setFcIndex((i) => (i - 1 + filteredFlashcards.length) % filteredFlashcards.length); setFcFlipped(false); }} style={btnSub}>← Thẻ trước</button>
               <button type="button" onClick={() => speakChinese(currentCard.hanzi)} style={btnSub}>🔊 Nghe</button>
@@ -1497,74 +1277,65 @@ export default function App() {
               <button type="button" onClick={() => handleDeleteFlashcard(currentCard.id)} style={{ ...btnSub, color: P.deep }}>Xóa thẻ</button>
             </div>
           </div>
-        ) : (
-          <div style={{ textAlign: "center", color: P.soft, padding: 16 }}>Chưa có thẻ nào trong bộ lọc này.</div>
-        )}
+        ) : <div style={{ textAlign: "center", color: P.soft, padding: 16 }}>Chưa có thẻ nào trong bộ lọc này.</div>}
 
-        {/* Tạo tập con (Bài 1, Bài 2...) */}
         <form onSubmit={handleCreateDeck} style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 10 }}>
           <strong style={{ fontSize: 14, color: P.plum }}>+ Tạo tập con (Bài 1, Bài 2...) theo cấp độ</strong>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <select value={newDeckLevel} onChange={(e) => setNewDeckLevel(e.target.value)} style={{ ...inp, width: "auto" }}>
-              {HSK_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
-            </select>
+            <select value={newDeckLevel} onChange={(e) => setNewDeckLevel(e.target.value)} style={{ ...inp, width: "auto" }}>{HSK_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select>
             <input placeholder="Tên bài (vd: Bài 3)" value={newDeckUnit} onChange={(e) => setNewDeckUnit(e.target.value)} style={{ ...inp, width: 140 }} />
             <input placeholder="Chủ đề ngắn (vd: Hỏi đường - tùy chọn)" value={newDeckTitle} onChange={(e) => setNewDeckTitle(e.target.value)} style={{ ...inp, flex: 1, minWidth: 200 }} />
             <button type="submit" style={btnSub}>Tạo tập con</button>
           </div>
         </form>
 
-        {/* Thêm thẻ: Hàng loạt hoặc Từng thẻ */}
         <div style={{ padding: 16, borderRadius: 18, background: P.white, border: `1px solid ${P.pink}`, display: "grid", gap: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button type="button" onClick={() => setFcMode("bulk")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "bulk" ? P.deep : P.pink}`, background: fcMode === "bulk" ? P.deep : P.roseBg, color: fcMode === "bulk" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
-                Tạo hàng loạt (nhiều dòng)
-              </button>
-              <button type="button" onClick={() => setFcMode("single")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "single" ? P.deep : P.pink}`, background: fcMode === "single" ? P.deep : P.roseBg, color: fcMode === "single" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
-                Thêm từng thẻ
-              </button>
+              <button type="button" onClick={() => setFcMode("bulk")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "bulk" ? P.deep : P.pink}`, background: fcMode === "bulk" ? P.deep : P.roseBg, color: fcMode === "bulk" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>Tạo hàng loạt ({bulkRows.length} hàng)</button>
+              <button type="button" onClick={() => setFcMode("single")} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${fcMode === "single" ? P.deep : P.pink}`, background: fcMode === "single" ? P.deep : P.roseBg, color: fcMode === "single" ? P.white : P.plum, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>Thêm từng thẻ</button>
             </div>
-            <select value={fcTargetDeckId} onChange={(e) => setFcTargetDeckId(e.target.value)} style={{ ...inp, width: "auto", minWidth: 220 }}>
-              {decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}
-            </select>
+            <select value={fcTargetDeckId} onChange={(e) => setFcTargetDeckId(e.target.value)} style={{ ...inp, width: "auto", minWidth: 220 }}>{decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}</select>
           </div>
 
           {fcMode === "bulk" ? (
-            <form onSubmit={handleBulkCreateFlashcards} style={{ display: "grid", gap: 10 }}>
-              <div style={{ fontSize: 12.5, color: P.soft }}>
-                Mỗi dòng 1 từ — hỗ trợ: <code>你好 - Xin chào</code>, <code>你好 | nǐ hǎo | Xin chào</code>, hoặc chỉ <code>你好</code> (tự động điền Pinyin).
+            <form onSubmit={handleBulkGridSubmit} style={{ display: "grid", gap: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <span style={{ fontSize: 12.5, color: P.soft }}>Mỗi hàng là 1 thẻ (giống form thêm từng thẻ). Gõ <b>Chữ Hán</b> là tự ra <b>Pinyin</b>.</span>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button type="button" onClick={autoFillAllBulkPinyin} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Tự điền lại Pinyin</button>
+                  <button type="button" onClick={() => addBulkRows(1)} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>+ 1 hàng</button>
+                  <button type="button" onClick={() => addBulkRows(5)} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>+ 5 hàng</button>
+                </div>
               </div>
-              <textarea
-                rows={7}
-                required
-                placeholder={"你好 - Xin chào\n谢谢 - Cảm ơn\n老师 | lǎoshī | Giáo viên\n学生 - Học sinh\n朋友 - Bạn bè"}
-                value={bulkText}
-                onChange={(e) => setBulkText(e.target.value)}
-                style={{ ...inp, resize: "vertical", lineHeight: 1.6, fontFamily: "inherit" }}
-              />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                <span style={{ fontSize: 12.5, color: P.soft }}>Nhận diện: <b>{previewCount}</b> thẻ</span>
-                <button type="submit" style={btnMain}>Tạo hàng loạt {previewCount > 0 ? `(${previewCount} thẻ)` : ""}</button>
+              <div style={{ display: "grid", gap: 8 }}>
+                {bulkRows.map((row, idx) => (
+                  <div key={row.id} style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "34px repeat(4, minmax(0, 1fr)) 36px", gap: 8, alignItems: "center", padding: 10, borderRadius: 14, background: P.bg, border: `1px solid ${P.border}` }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: P.soft, textAlign: "center" }}>{idx + 1}</span>
+                    <input placeholder="Chữ Hán (vd: 愚蠢)" value={row.hanzi} onChange={(e) => updateBulkRow(row.id, { hanzi: e.target.value })} style={{ ...inp, background: P.white }} />
+                    <input placeholder="Pinyin (tự điền)" value={row.pinyin} onChange={(e) => updateBulkRow(row.id, { pinyinManual: true, pinyin: e.target.value })} style={{ ...inp, background: P.white }} />
+                    <input placeholder="Nghĩa tiếng Việt" value={row.meaning} onChange={(e) => updateBulkRow(row.id, { meaning: e.target.value })} style={{ ...inp, background: P.white }} />
+                    <input placeholder="Ví dụ (tùy chọn)" value={row.example} onChange={(e) => updateBulkRow(row.id, { example: e.target.value })} style={{ ...inp, background: P.white }} />
+                    <button type="button" title="Xóa hàng" onClick={() => removeBulkRow(row.id)} style={{ height: 38, borderRadius: 10, border: `1px solid ${P.border}`, background: P.white, color: P.deep, fontWeight: 700, cursor: "pointer" }}>×</button>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
+                <span style={{ fontSize: 12.5, color: P.soft }}>Sẵn sàng lưu: <b>{readyBulkCount}</b> / {bulkRows.length} hàng</span>
+                <button type="submit" style={btnMain}>Lưu tất cả thẻ</button>
               </div>
             </form>
           ) : (
             <form onSubmit={handleAddFlashcard} style={{ display: "grid", gap: 10 }}>
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <button type="button" onClick={handleAutoFillPinyin} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Tự điền lại Pinyin</button>
-              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" onClick={handleAutoFillPinyin} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Tự điền lại Pinyin</button></div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
-                <input required placeholder="Chữ Hán (vd: 老师)" value={fcHanzi} onChange={(e) => handleHanziChange(e.target.value)} style={inp} />
+                <input required placeholder="Chữ Hán (vd: 告别)" value={fcHanzi} onChange={(e) => handleHanziChange(e.target.value)} style={inp} />
                 <input placeholder="Pinyin (tự điền, có thể sửa)" value={fcPinyin} onChange={(e) => { setFcPinyinManual(true); setFcPinyin(e.target.value); }} style={inp} />
-                <input required placeholder="Nghĩa tiếng Việt (vd: Giáo viên)" value={fcMeaning} onChange={(e) => setFcMeaning(e.target.value)} style={inp} />
+                <input required placeholder="Nghĩa tiếng Việt (vd: Từ biệt)" value={fcMeaning} onChange={(e) => setFcMeaning(e.target.value)} style={inp} />
               </div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <input placeholder="Câu ví dụ (tùy chọn)" value={fcExample} onChange={(e) => setFcExample(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} />
-                <button type="submit" style={btnMain}>Thêm thẻ</button>
-              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><input placeholder="Câu ví dụ (tùy chọn)" value={fcExample} onChange={(e) => setFcExample(e.target.value)} style={{ ...inp, flex: 1, minWidth: 220 }} /><button type="submit" style={btnMain}>Thêm thẻ</button></div>
             </form>
           )}
-
           {fcNotice && <div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>{fcNotice}</div>}
         </div>
       </section>
@@ -1574,55 +1345,25 @@ export default function App() {
   const renderEmailAccessSection = () => (
     <section id="email-access" style={{ background: P.roseBg, padding: "72px 24px", borderTop: `1px solid ${P.border}` }}>
       <div style={{ maxWidth: 1020, margin: "0 auto", display: "grid", gap: 22 }}>
-        <div>
-          <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 10 }}>QUYỀN TRUY CẬP HỌC VIÊN · KIỂU NOTION</div>
-          <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(26px, 3.6vw, 34px)", color: P.plum, fontWeight: 500 }}>Cấp quyền email & tập Flashcard cho học viên</h2>
-          <p style={{ margin: "8px 0 0", color: P.soft, fontSize: 14 }}>Học viên nhập email đã được cấp quyền để mở khu vực học tập & tập Flashcard được giao.</p>
-        </div>
-
+        <div><div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 10 }}>QUYỀN TRUY CẬP HỌC VIÊN · KIỂU NOTION</div><h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(26px, 3.6vw, 34px)", color: P.plum, fontWeight: 500 }}>Cấp quyền email & tập Flashcard cho học viên</h2><p style={{ margin: "8px 0 0", color: P.soft, fontSize: 14 }}>Học viên nhập email đã được cấp quyền để mở khu vực học tập & tập Flashcard được giao.</p></div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 18 }}>
           <form onSubmit={handleCheckStudentEmail} style={{ ...card, display: "grid", gap: 12, alignContent: "start" }}>
             <strong style={{ fontSize: 15, color: P.plum }}>Học viên kiểm tra quyền truy cập</strong>
             <input type="email" required placeholder="Nhập email học viên (vd: hocvien.demo@gmail.com)" value={studentCheckEmail} onChange={(e) => setStudentCheckEmail(e.target.value)} style={inp} />
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button type="submit" style={btnMain}>Kiểm tra & Vào học</button>
-              {auth && <button type="button" onClick={() => go("portal")} style={btnSub}>Mở khu vực học tập</button>}
-            </div>
-            {studentCheckStatus && (
-              <div style={{ padding: 12, borderRadius: 12, fontSize: 13, fontWeight: 600, background: studentCheckStatus.ok ? P.availBg : P.pastel, color: studentCheckStatus.ok ? P.availText : P.deep }}>
-                {studentCheckStatus.message}
-              </div>
-            )}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><button type="submit" style={btnMain}>Kiểm tra & Vào học</button>{auth && <button type="button" onClick={() => go("portal")} style={btnSub}>Mở khu vực học tập</button>}</div>
+            {studentCheckStatus && <div style={{ padding: 12, borderRadius: 12, fontSize: 13, fontWeight: 600, background: studentCheckStatus.ok ? P.availBg : P.pastel, color: studentCheckStatus.ok ? P.availText : P.deep }}>{studentCheckStatus.message}</div>}
           </form>
-
           <div style={{ ...card, display: "grid", gap: 12, alignContent: "start" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 15, color: P.plum }}>Danh sách email được cấp quyền ({allowedEmails.length})</strong>
-              {!isVerifiedAdmin && <button type="button" onClick={() => setShowAdminLogin(true)} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Đăng nhập Admin để cấp quyền</button>}
-            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><strong style={{ fontSize: 15, color: P.plum }}>Danh sách email được cấp quyền ({allowedEmails.length})</strong>{!isVerifiedAdmin && <button type="button" onClick={() => setShowAdminLogin(true)} style={{ ...btnSub, padding: "5px 11px", fontSize: 12 }}>Đăng nhập Admin để cấp quyền</button>}</div>
             {isVerifiedAdmin && (
               <form onSubmit={handleGrantEmailAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="email" required placeholder="Email học viên" value={grantEmailInput} onChange={(e) => setGrantEmailInput(e.target.value)} style={{ ...inp, flex: 1, minWidth: 160 }} />
                 <select value={grantCourseId} onChange={(e) => setGrantCourseId(e.target.value)} style={{ ...inp, width: "auto" }}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-                <select value={grantDeckId} onChange={(e) => setGrantDeckId(e.target.value)} style={{ ...inp, width: "auto" }}>
-                  <option value="ALL">Tất cả tập con</option>
-                  {decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}
-                </select>
+                <select value={grantDeckId} onChange={(e) => setGrantDeckId(e.target.value)} style={{ ...inp, width: "auto" }}><option value="ALL">Tất cả tập con</option>{decks.map((d) => <option key={d.id} value={d.id}>{d.level} · {d.title}</option>)}</select>
                 <button type="submit" style={btnMain}>Cấp quyền</button>
               </form>
             )}
-            <div style={{ display: "grid", gap: 8, maxHeight: 210, overflowY: "auto" }}>
-              {allowedEmails.map((item) => {
-                const course = ALL.find((c) => c.id === item.courseId) || COURSES[0];
-                const deck = decks.find((d) => d.id === item.deckId);
-                return (
-                  <div key={item.email} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 12, border: `1px solid ${P.border}`, background: P.bg, fontSize: 13 }}>
-                    <div><strong style={{ color: P.plum }}>{item.email}</strong><span style={{ color: P.soft, marginLeft: 8 }}>· {course.label} · {deck ? `${deck.level} · ${deck.title}` : "Tất cả tập con"}</span></div>
-                    {isVerifiedAdmin && <button type="button" onClick={() => handleRevokeEmailAccess(item.email)} style={{ padding: "4px 9px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.deep, fontSize: 11.5, cursor: "pointer" }}>Thu hồi</button>}
-                  </div>
-                );
-              })}
-            </div>
+            <div style={{ display: "grid", gap: 8, maxHeight: 210, overflowY: "auto" }}>{allowedEmails.map((item) => { const course = ALL.find((c) => c.id === item.courseId) || COURSES[0]; const deck = decks.find((d) => d.id === item.deckId); return <div key={item.email} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 12, border: `1px solid ${P.border}`, background: P.bg, fontSize: 13 }}><div><strong style={{ color: P.plum }}>{item.email}</strong><span style={{ color: P.soft, marginLeft: 8 }}>· {course.label} · {deck ? `${deck.level} · ${deck.title}` : "Tất cả tập con"}</span></div>{isVerifiedAdmin && <button type="button" onClick={() => handleRevokeEmailAccess(item.email)} style={{ padding: "4px 9px", borderRadius: 8, border: `1px solid ${P.border}`, background: P.white, color: P.deep, fontSize: 11.5, cursor: "pointer" }}>Thu hồi</button>}</div>; })}</div>
             {grantNotice && <div style={{ fontSize: 12.5, color: P.deep, fontWeight: 600 }}>{grantNotice}</div>}
           </div>
         </div>
@@ -1635,12 +1376,8 @@ export default function App() {
       <section style={{ background: `radial-gradient(circle at 12% 35%, ${P.pastel} 0%, transparent 45%), radial-gradient(circle at 90% 18%, #FFEAF3 0%, transparent 48%), linear-gradient(180deg, ${P.white} 0%, ${P.bg} 100%)`, padding: "76px 24px 88px" }}>
         <div style={{ maxWidth: 960, margin: "0 auto" }}>
           <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 18 }}>LỚP TIẾNG TRUNG · HSK 3.0</div>
-          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(38px, 6.2vw, 64px)", lineHeight: 1.12, color: P.plum, fontWeight: 500, maxWidth: 680 }}>
-            Chào mừng bạn đến với <em style={{ fontStyle: "italic", fontWeight: 400 }}>Lylia Chinese</em>
-          </h1>
-          <p style={{ margin: "22px 0 30px", color: P.soft, fontSize: 16, lineHeight: 1.75, maxWidth: 520 }}>
-            Hành trình chinh phục tiếng Trung bắt đầu từ những bước nhỏ. Lylia Chinese đồng hành cùng bạn xây dựng nền tảng vững chắc và tự tin sử dụng tiếng Trung.
-          </p>
+          <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(38px, 6.2vw, 64px)", lineHeight: 1.12, color: P.plum, fontWeight: 500, maxWidth: 680 }}>Chào mừng bạn đến với <em style={{ fontStyle: "italic", fontWeight: 400 }}>Lylia Chinese</em></h1>
+          <p style={{ margin: "22px 0 30px", color: P.soft, fontSize: 16, lineHeight: 1.75, maxWidth: 520 }}>Hành trình chinh phục tiếng Trung bắt đầu từ những bước nhỏ. Lylia Chinese đồng hành cùng bạn xây dựng nền tảng vững chắc và tự tin sử dụng tiếng Trung.</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" onClick={scrollToHomePricing} style={{ padding: "13px 26px", borderRadius: 999, border: "none", background: P.deep, color: P.white, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>Khám phá khóa học</button>
             <button type="button" onClick={() => go("flashcards")} style={{ padding: "13px 22px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, color: P.plum, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>Tạo Flashcard</button>
@@ -1648,61 +1385,19 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      <section style={{ background: P.white, padding: "76px 24px", textAlign: "center", borderTop: `1px solid ${P.border}` }}>
-        <div style={{ maxWidth: 780, margin: "0 auto" }}>
-          <div style={{ fontSize: 11, letterSpacing: 2.6, color: P.soft, fontWeight: 600, marginBottom: 16 }}>SLOGAN</div>
-          <div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: "clamp(28px, 4.6vw, 46px)", color: P.plum, fontWeight: 500, letterSpacing: 1.5 }}>学好中文，遇见更好的自己。</div>
-          <div style={{ marginTop: 14, fontSize: 14, color: P.soft, fontStyle: "italic" }}>Xué hǎo Zhōngwén, yùjiàn gèng hǎo de zìjǐ.</div>
-        </div>
-      </section>
-
+      <section style={{ background: P.white, padding: "76px 24px", textAlign: "center", borderTop: `1px solid ${P.border}` }}><div style={{ maxWidth: 780, margin: "0 auto" }}><div style={{ fontSize: 11, letterSpacing: 2.6, color: P.soft, fontWeight: 600, marginBottom: 16 }}>SLOGAN</div><div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: "clamp(28px, 4.6vw, 46px)", color: P.plum, fontWeight: 500, letterSpacing: 1.5 }}>学好中文，遇见更好的自己。</div><div style={{ marginTop: 14, fontSize: 14, color: P.soft, fontStyle: "italic" }}>Xué hǎo Zhōngwén, yùjiàn gèng hǎo de zìjǐ.</div></div></section>
       <section id="home-pricing" style={{ background: P.roseBg, padding: "76px 24px", borderTop: `1px solid ${P.border}` }}>
         <div style={{ maxWidth: 1020, margin: "0 auto" }}>
           <div style={{ fontSize: 11, letterSpacing: 2.2, color: P.soft, fontWeight: 600, marginBottom: 12 }}>KHÓA HỌC & HỌC PHÍ</div>
           <h2 style={{ margin: 0, fontFamily: '"Playfair Display", serif', fontSize: "clamp(28px, 4vw, 38px)", color: P.plum, fontWeight: 500 }}>Bốn cấp độ, một lộ trình rõ ràng</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(215px, 1fr))", gap: 16, marginTop: 28 }}>
-            {COURSES.map((c) => (
-              <div key={c.id} onClick={() => { setSelectedId(c.id); go("register-course"); }} style={{ ...card, cursor: "pointer", display: "grid", gap: 12 }}>
-                <div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum }}>{c.label}</div><div style={{ fontSize: 12, color: P.soft }}>{c.edition}</div></div>
-                <div><div style={{ fontSize: 12, color: P.soft }}>Nhóm 3–5 người</div><div style={{ fontSize: 20, fontWeight: 700, color: P.plum }}>{feeShort(c.groupFee)}</div></div>
-                <div><div style={{ fontSize: 12, color: P.soft }}>Học riêng 1–1</div><div style={{ fontSize: 16, fontWeight: 600, color: P.ink }}>{feeShort(c.oneFee)}</div></div>
-              </div>
-            ))}
-          </div>
-          <div onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={{ marginTop: 18, borderRadius: 20, padding: "24px 28px", background: `linear-gradient(90deg, ${P.pastel} 0%, #FFEAF3 100%)`, border: `1px solid ${P.pink}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 18, cursor: "pointer" }}>
-            <div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum }}>{COMBO.label}</div><div style={{ fontSize: 13, color: P.soft }}>{COMBO.breakdown}</div></div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}><span style={{ fontSize: 24, fontWeight: 700, color: P.plum }}>{feeShort(COMBO.groupFee)}</span><span style={{ fontSize: 12, color: P.soft }}>nhóm 3–5</span><span style={{ color: P.pink }}>·</span><span style={{ fontSize: 20, fontWeight: 600, color: P.ink }}>{feeShort(COMBO.oneFee)}</span><span style={{ fontSize: 12, color: P.soft }}>1–1</span></div>
-          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(215px, 1fr))", gap: 16, marginTop: 28 }}>{COURSES.map((c) => <div key={c.id} onClick={() => { setSelectedId(c.id); go("register-course"); }} style={{ ...card, cursor: "pointer", display: "grid", gap: 12 }}><div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum }}>{c.label}</div><div style={{ fontSize: 12, color: P.soft }}>{c.edition}</div></div><div><div style={{ fontSize: 12, color: P.soft }}>Nhóm 3–5 người</div><div style={{ fontSize: 20, fontWeight: 700, color: P.plum }}>{feeShort(c.groupFee)}</div></div><div><div style={{ fontSize: 12, color: P.soft }}>Học riêng 1–1</div><div style={{ fontSize: 16, fontWeight: 600, color: P.ink }}>{feeShort(c.oneFee)}</div></div></div>)}</div>
+          <div onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={{ marginTop: 18, borderRadius: 20, padding: "24px 28px", background: `linear-gradient(90deg, ${P.pastel} 0%, #FFEAF3 100%)`, border: `1px solid ${P.pink}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 18, cursor: "pointer" }}><div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 22, color: P.plum }}>{COMBO.label}</div><div style={{ fontSize: 13, color: P.soft }}>{COMBO.breakdown}</div></div><div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}><span style={{ fontSize: 24, fontWeight: 700, color: P.plum }}>{feeShort(COMBO.groupFee)}</span><span style={{ fontSize: 12, color: P.soft }}>nhóm 3–5</span><span style={{ color: P.pink }}>·</span><span style={{ fontSize: 20, fontWeight: 600, color: P.ink }}>{feeShort(COMBO.oneFee)}</span><span style={{ fontSize: 12, color: P.soft }}>1–1</span></div></div>
         </div>
       </section>
-
       {renderEmailAccessSection()}
-
-      <section style={{ background: P.bg, padding: "72px 24px", borderTop: `1px solid ${P.border}` }}>
-        <div style={{ maxWidth: 1020, margin: "0 auto" }}>
-          {renderFlashcardSection({ requireStudentAuth: false })}
-        </div>
-      </section>
-
-      <section style={{ background: P.roseBg, padding: "72px 24px", borderTop: `1px solid ${P.border}` }}>
-        <div style={{ maxWidth: 1020, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
-          {SAMPLE_WORDS.map((w) => (
-            <div key={w.hanzi} onClick={() => speakChinese(w.hanzi)} style={{ ...card, textAlign: "center", cursor: "pointer" }}>
-              <div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: 34, color: P.plum }}>{w.hanzi}</div>
-              <div style={{ marginTop: 10, fontSize: 14, color: P.soft, fontStyle: "italic" }}>{w.pinyin}</div>
-              <div style={{ marginTop: 4, fontSize: 13, color: P.ink }}>{w.meaning}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <footer style={{ background: P.pastel, borderTop: `1px solid ${P.pink}`, padding: "28px 24px" }}>
-        <div style={{ maxWidth: 1020, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
-          <div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 13, letterSpacing: 2.2, color: P.plum }}>LYLIA CHINESE</div><div style={{ fontSize: 11, color: P.soft }}>莉莉中文</div></div>
-          <div style={{ textAlign: "right", fontSize: 12, color: P.soft }}><div style={{ color: P.plum, fontWeight: 500 }}>学好中文，遇见更好的自己。</div></div>
-        </div>
-      </footer>
+      <section style={{ background: P.bg, padding: "72px 24px", borderTop: `1px solid ${P.border}` }}><div style={{ maxWidth: 1020, margin: "0 auto" }}>{renderFlashcardSection({ requireStudentAuth: false })}</div></section>
+      <section style={{ background: P.roseBg, padding: "72px 24px", borderTop: `1px solid ${P.border}` }}><div style={{ maxWidth: 1020, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>{SAMPLE_WORDS.map((w) => <div key={w.hanzi} onClick={() => speakChinese(w.hanzi)} style={{ ...card, textAlign: "center", cursor: "pointer" }}><div style={{ fontFamily: '"Noto Serif SC", "Playfair Display", serif', fontSize: 34, color: P.plum }}>{w.hanzi}</div><div style={{ marginTop: 10, fontSize: 14, color: P.soft, fontStyle: "italic" }}>{w.pinyin}</div><div style={{ marginTop: 4, fontSize: 13, color: P.ink }}>{w.meaning}</div></div>)}</div></section>
+      <footer style={{ background: P.pastel, borderTop: `1px solid ${P.pink}`, padding: "28px 24px" }}><div style={{ maxWidth: 1020, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}><div><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 13, letterSpacing: 2.2, color: P.plum }}>LYLIA CHINESE</div><div style={{ fontSize: 11, color: P.soft }}>莉莉中文</div></div><div style={{ textAlign: "right", fontSize: 12, color: P.soft }}><div style={{ color: P.plum, fontWeight: 500 }}>学好中文，遇见更好的自己。</div></div></div></footer>
     </div>
   );
 
@@ -1710,186 +1405,27 @@ export default function App() {
     <div style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${P.bg} 0%, ${P.roseBg} 50%, ${P.bg} 100%)`, color: P.ink, fontFamily: '"Be Vietnam Pro", sans-serif' }}>
       <header style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(255,248,252,0.94)", backdropFilter: "blur(8px)", borderBottom: `1px solid ${P.border}` }}>
         <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
-            <div style={{ fontFamily: '"Playfair Display", serif', fontSize: 15, letterSpacing: 2, color: P.plum, fontWeight: 600 }}>LYLIA CHINESE</div>
-            <div style={{ fontSize: 10, color: P.soft }}>莉莉中文</div>
-          </button>
+          <button type="button" onClick={() => go("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}><div style={{ fontFamily: '"Playfair Display", serif', fontSize: 15, letterSpacing: 2, color: P.plum, fontWeight: 600 }}>LYLIA CHINESE</div><div style={{ fontSize: 10, color: P.soft }}>莉莉中文</div></button>
           <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {NAV.map(([r, l]) => (
-              <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.plum : P.soft, fontWeight: route === r ? 600 : 500, fontSize: 13 }}>{l}</button>
-            ))}
-            {isVerifiedAdmin && (
-              <>
-                <button type="button" onClick={() => go("admin-tuition")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-tuition" ? P.deep : P.roseBg, color: route === "admin-tuition" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Học phí</button>
-                <button type="button" onClick={() => go("admin-planner")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-planner" ? P.deep : P.roseBg, color: route === "admin-planner" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Sổ lịch Admin</button>
-              </>
-            )}
+            {NAV.map(([r, l]) => <button key={r} type="button" onClick={() => go(r)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", background: route === r ? P.pastel : "transparent", color: route === r ? P.plum : P.soft, fontWeight: route === r ? 600 : 500, fontSize: 13 }}>{l}</button>)}
+            {isVerifiedAdmin && <><button type="button" onClick={() => go("admin-tuition")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-tuition" ? P.deep : P.roseBg, color: route === "admin-tuition" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Học phí</button><button type="button" onClick={() => go("admin-planner")} style={{ padding: "7px 12px", borderRadius: 999, border: `1px solid ${P.deep}`, background: route === "admin-planner" ? P.deep : P.roseBg, color: route === "admin-planner" ? P.white : P.deep, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Sổ lịch Admin</button></>}
             <button type="button" onClick={() => go(auth ? "portal" : "login")} style={{ ...btnSub, padding: "7px 13px", borderRadius: 999, fontSize: 13 }}>{auth ? "Học viên" : "Đăng nhập"}</button>
           </nav>
         </div>
       </header>
-
-      {route === "home" ? (
-        <main>{renderHomeLanding()}</main>
-      ) : (
+      {route === "home" ? <main>{renderHomeLanding()}</main> : (
         <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px 64px", display: "grid", gap: 22 }}>
           {route === "flashcards" && renderFlashcardSection({ requireStudentAuth: false })}
           {route === "schedule" && renderScheduleSection()}
           {route === "admin-planner" && renderAdminPlannerPage()}
           {route === "admin-tuition" && renderAdminTuitionPage()}
-
-          {route === "courses" && (
-            <section style={{ display: "grid", gap: 14 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-                {COURSES.map((c) => (
-                  <div key={c.id} style={card}>
-                    <strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong>
-                    <div style={{ fontSize: 13, color: P.soft }}>{c.edition}</div>
-                    <p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p>
-                    <div style={{ fontSize: 13, marginBottom: 10 }}>Nhóm: <b>{feeShort(c.groupFee)}</b> · 1–1: <b>{feeShort(c.oneFee)}</b></div>
-                    <button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button>
-                  </div>
-                ))}
-              </div>
-              <div style={{ ...card, background: P.pastel, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                <div><strong style={{ fontSize: 18, color: P.plum }}>{COMBO.label}</strong><div style={{ fontSize: 13, color: P.soft }}>{COMBO.breakdown}</div></div>
-                <button type="button" onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={btnMain}>Đăng ký gói</button>
-              </div>
-            </section>
-          )}
-
-          {route === "course" && (
-            <section style={card}>
-              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', color: P.plum }}>{detail.label} ({detail.edition})</h1>
-              <p style={{ color: P.soft }}>{detail.sum}</p>
-              <div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div>
-              <button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button>
-            </section>
-          )}
-
-          {route === "tutor" && (
-            <div style={{ display: "grid", gap: 22 }}>
-              <section style={card}>
-                <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-                  {avatarOk && <img src="/lylia-avatar.jpg" alt="Gia sư Lylia" onError={() => setAvatarOk(false)} style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }} />}
-                  <div>
-                    <h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Giới thiệu gia sư</h1>
-                    <p style={{ color: P.soft, margin: 0 }}>LYLIA CHINESE · Đồng hành từ HSK1 đến HSK4.</p>
-                  </div>
-                </div>
-              </section>
-              {renderFlashcardSection({ requireStudentAuth: false })}
-            </div>
-          )}
-
-          {route === "materials" && (
-            <section style={{ ...card, display: "grid", gap: 18, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)` }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                <div>
-                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE · NOTION PUBLIC</span>
-                  <h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28, color: P.plum }}>Kho học liệu & Bài tập</h1>
-                </div>
-                <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a>
-              </div>
-
-              {renderNotionEmbed(NOTION_PUBLIC_URL, "Lylia Chinese Notion Public")}
-
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {HSK_HUBS.map((h) => (
-                  <button key={h.level} type="button" onClick={() => setSelectedHubLevel(h.level)} style={{ padding: "8px 16px", borderRadius: 999, border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`, background: selectedHubLevel === h.level ? P.deep : P.white, color: selectedHubLevel === h.level ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{h.level}</button>
-                ))}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span><strong>{activeHub.level} · {activeHub.title}</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.slideNote}</span></div>
-                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>BÀI TẬP & ĐÁP ÁN</span><strong>Luyện theo kỹ năng</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.exerciseNote}</span></div>
-                <div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>ĐỀ THI & DẠNG ĐỀ</span><strong>Bộ đề kiểm tra</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span></div>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}>
-                <div style={{ fontSize: 13, color: P.soft }}>Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a></div>
-                <a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a>
-              </div>
-            </section>
-          )}
-
-          {route === "register-course" && (
-            <section style={card}>
-              <h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Đăng ký khóa học</h1>
-              <form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}>
-                <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select>
-                <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select>
-                <div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>Học phí dự kiến: {vnd(fee)}</div>
-                <input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
-                <input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
-                <input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
-                <input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} />
-                <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: P.bg }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                    <strong style={{ fontSize: 13 }}>Chọn ca học (tối đa 3 ca/tuần) · Đã chọn: {selectedCourseShiftIds.length}/3</strong>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      {courseShiftHistory.length > 0 && <button type="button" onClick={undoCourseShift} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.border}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Hoàn tác</button>}
-                      {selectedCourseShiftIds.length > 0 && <button type="button" onClick={clearCourseShifts} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Bỏ chọn tất cả</button>}
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {DAYS.map((d) => <button key={d.id} type="button" onClick={() => setActiveDay(d.id)} style={{ padding: "5px 10px", borderRadius: 999, border: `1px solid ${activeDay === d.id ? P.deep : P.border}`, background: activeDay === d.id ? P.deep : P.white, color: activeDay === d.id ? P.white : P.ink, fontSize: 12, cursor: "pointer" }}>{d.label}</button>)}
-                  </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {(scheduleByDay[activeDay] || []).map((s) => {
-                      const isBooked = s.status !== "available";
-                      const isPicked = selectedCourseShiftIds.includes(s.id);
-                      const isMaxed = !isPicked && selectedCourseShiftIds.length >= 3;
-                      return (
-                        <button key={s.id} type="button" disabled={isBooked || isMaxed} onClick={() => toggleCourseShift(s.id)} style={{ padding: "7px 11px", borderRadius: 12, border: `1px solid ${isBooked ? P.border : isPicked ? P.deep : P.pink}`, background: isBooked ? P.bookedBg : isPicked ? P.pastel : P.white, color: isBooked ? P.bookedText : P.ink, fontSize: 12, cursor: isBooked || isMaxed ? "not-allowed" : "pointer", opacity: isMaxed ? 0.55 : 1 }}>
-                          {isBooked ? "🔒 " : isPicked ? "✓ " : ""}{s.name} ({s.start}–{s.end})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                  <button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button>
-                  <a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a>
-                </div>
-              </form>
-              {msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}
-            </section>
-          )}
-
-          {route === "login" && (
-            <section style={{ ...card, maxWidth: 480 }}>
-              <h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Đăng nhập học viên</h1>
-              <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-                <input required placeholder="Email đã cấp quyền hoặc mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} />
-                <button type="submit" style={btnMain}>Vào khu vực học tập</button>
-              </form>
-              {loginErr && <p style={{ color: P.deep }}>{loginErr}</p>}
-            </section>
-          )}
-
-          {route === "portal" && (
-            <div style={{ display: "grid", gap: 22 }}>
-              <section style={{ ...card, display: "grid", gap: 16, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)` }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                  <div>
-                    <h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Khu vực học tập</h1>
-                    {auth && <p style={{ margin: "4px 0 0" }}>Quyền: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}
-                  </div>
-                  {auth && <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>}
-                </div>
-                {auth ? (
-                  <div style={{ display: "grid", gap: 12 }}>
-                    {renderNotionEmbed(NOTION_STUDENT_URL, "Notion bài tập học viên")}
-                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      <a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a>
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>
-                )}
-              </section>
-              {renderFlashcardSection({ requireStudentAuth: true })}
-            </div>
-          )}
+          {route === "courses" && <section style={{ display: "grid", gap: 14 }}><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>{COURSES.map((c) => <div key={c.id} style={card}><strong style={{ color: P.deep, fontSize: 18 }}>{c.label}</strong><div style={{ fontSize: 13, color: P.soft }}>{c.edition}</div><p style={{ fontSize: 14, color: P.soft }}>{c.sum}</p><div style={{ fontSize: 13, marginBottom: 10 }}>Nhóm: <b>{feeShort(c.groupFee)}</b> · 1–1: <b>{feeShort(c.oneFee)}</b></div><button type="button" onClick={() => go("course", c.id)} style={btnMain}>Xem chi tiết</button></div>)}</div><div style={{ ...card, background: P.pastel, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}><div><strong style={{ fontSize: 18, color: P.plum }}>{COMBO.label}</strong><div style={{ fontSize: 13, color: P.soft }}>{COMBO.breakdown}</div></div><button type="button" onClick={() => { setSelectedId(COMBO.id); go("register-course"); }} style={btnMain}>Đăng ký gói</button></div></section>}
+          {route === "course" && <section style={card}><h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', color: P.plum }}>{detail.label} ({detail.edition})</h1><p style={{ color: P.soft }}>{detail.sum}</p><div style={{ marginBottom: 14 }}>Nhóm 3–5: <b>{vnd(detail.groupFee)}</b> · 1:1: <b>{vnd(detail.oneFee)}</b></div><button type="button" onClick={() => { setSelectedId(detail.id); go("register-course"); }} style={btnMain}>Đăng ký {detail.label}</button></section>}
+          {route === "tutor" && <div style={{ display: "grid", gap: 22 }}><section style={card}><div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>{avatarOk && <img src="/lylia-avatar.jpg" alt="Gia sư Lylia" onError={() => setAvatarOk(false)} style={{ width: 92, height: 92, objectFit: "cover", borderRadius: "50%", border: `2px solid ${P.pink}` }} />}<div><h1 style={{ margin: "0 0 6px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Giới thiệu gia sư</h1><p style={{ color: P.soft, margin: 0 }}>LYLIA CHINESE · Đồng hành từ HSK1 đến HSK4.</p></div></div></section>{renderFlashcardSection({ requireStudentAuth: false })}</div>}
+          {route === "materials" && <section style={{ ...card, display: "grid", gap: 18, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)` }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}><div><span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: P.deep, background: P.pastel, padding: "4px 10px", borderRadius: 999 }}>LYLIA CHINESE · NOTION PUBLIC</span><h1 style={{ margin: "8px 0 4px", fontFamily: '"Playfair Display", serif', fontSize: 28, color: P.plum }}>Kho học liệu & Bài tập</h1></div><a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion Public</a></div>{renderNotionEmbed(NOTION_PUBLIC_URL, "Lylia Chinese Notion Public")}<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{HSK_HUBS.map((h) => <button key={h.level} type="button" onClick={() => setSelectedHubLevel(h.level)} style={{ padding: "8px 16px", borderRadius: 999, border: `1px solid ${selectedHubLevel === h.level ? P.deep : P.pink}`, background: selectedHubLevel === h.level ? P.deep : P.white, color: selectedHubLevel === h.level ? P.white : P.ink, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{h.level}</button>)}</div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}><div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>SLIDE BÀI GIẢNG</span><strong>{activeHub.level} · {activeHub.title}</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.slideNote}</span></div><div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>BÀI TẬP & ĐÁP ÁN</span><strong>Luyện theo kỹ năng</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.exerciseNote}</span></div><div style={{ padding: 18, borderRadius: 18, background: P.white, border: `1px solid ${P.border}`, display: "grid", gap: 6 }}><span style={{ fontSize: 12, fontWeight: 700, color: P.deep }}>ĐỀ THI & DẠNG ĐỀ</span><strong>Bộ đề kiểm tra</strong><span style={{ fontSize: 13, color: P.soft }}>{activeHub.examNote}</span></div></div><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, padding: 16, borderRadius: 16, background: P.white, border: `1px solid ${P.pink}` }}><div style={{ fontSize: 13, color: P.soft }}>Cần xem thư mục Drive cũ? <a href={`https://drive.google.com/drive/folders/${PUBLIC_DRIVE_ID}`} target="_blank" rel="noreferrer" style={{ color: P.deep, fontWeight: 600 }}>Mở Google Drive chung</a></div><a href={NOTION_PUBLIC_URL} target="_blank" rel="noreferrer" style={btnSub}>Vào trang Notion {activeHub.level}</a></div></section>}
+          {route === "register-course" && <section style={card}><h1 style={{ margin: "0 0 8px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Đăng ký khóa học</h1><form onSubmit={onSubmitCourse} style={{ display: "grid", gap: 12 }}><select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inp}>{ALL.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.sessions} buổi)</option>)}</select><select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}><option value="group">Nhóm 3–5 người</option><option value="one">1:1</option></select><div style={{ fontSize: 13, color: P.deep, fontWeight: 600 }}>Học phí dự kiến: {vnd(fee)}</div><input required placeholder="Họ và tên" value={name} onChange={(e) => setName(e.target.value)} style={inp} /><input required type="tel" placeholder="Số điện thoại / Zalo" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} /><input type="email" placeholder="Email (tùy chọn)" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} /><input placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} style={inp} /><div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 14, border: `1px solid ${P.border}`, background: P.bg }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}><strong style={{ fontSize: 13 }}>Chọn ca học (tối đa 3 ca/tuần) · Đã chọn: {selectedCourseShiftIds.length}/3</strong><div style={{ display: "flex", gap: 6 }}>{courseShiftHistory.length > 0 && <button type="button" onClick={undoCourseShift} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.border}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Hoàn tác</button>}{selectedCourseShiftIds.length > 0 && <button type="button" onClick={clearCourseShifts} style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${P.pink}`, background: P.white, fontSize: 12, cursor: "pointer" }}>Bỏ chọn tất cả</button>}</div></div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{DAYS.map((d) => <button key={d.id} type="button" onClick={() => setActiveDay(d.id)} style={{ padding: "5px 10px", borderRadius: 999, border: `1px solid ${activeDay === d.id ? P.deep : P.border}`, background: activeDay === d.id ? P.deep : P.white, color: activeDay === d.id ? P.white : P.ink, fontSize: 12, cursor: "pointer" }}>{d.label}</button>)}</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{(scheduleByDay[activeDay] || []).map((s) => { const isBooked = s.status !== "available"; const isPicked = selectedCourseShiftIds.includes(s.id); const isMaxed = !isPicked && selectedCourseShiftIds.length >= 3; return <button key={s.id} type="button" disabled={isBooked || isMaxed} onClick={() => toggleCourseShift(s.id)} style={{ padding: "7px 11px", borderRadius: 12, border: `1px solid ${isBooked ? P.border : isPicked ? P.deep : P.pink}`, background: isBooked ? P.bookedBg : isPicked ? P.pastel : P.white, color: isBooked ? P.bookedText : P.ink, fontSize: 12, cursor: isBooked || isMaxed ? "not-allowed" : "pointer", opacity: isMaxed ? 0.55 : 1 }}>{isBooked ? "🔒 " : isPicked ? "✓ " : ""}{s.name} ({s.start}–{s.end})</button>; })}</div></div><div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><button type="submit" disabled={busy} style={btnMain}>{busy ? "Đang gửi..." : "Gửi đăng ký"}</button><a href={`https://zalo.me/${ZALO_PHONE}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Zalo</a></div></form>{msg && <p style={{ color: P.deep, marginTop: 12, fontWeight: 600 }}>{msg}</p>}</section>}
+          {route === "login" && <section style={{ ...card, maxWidth: 480 }}><h1 style={{ margin: "0 0 10px", fontFamily: '"Playfair Display", serif', color: P.plum }}>Đăng nhập học viên</h1><form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}><input required placeholder="Email đã cấp quyền hoặc mã học viên (vd: LYLIA-HSK1-N01)" value={loginCode} onChange={(e) => setLoginCode(e.target.value)} style={inp} /><button type="submit" style={btnMain}>Vào khu vực học tập</button></form>{loginErr && <p style={{ color: P.deep }}>{loginErr}</p>}</section>}
+          {route === "portal" && <div style={{ display: "grid", gap: 22 }}><section style={{ ...card, display: "grid", gap: 16, background: `linear-gradient(180deg, ${P.white} 0%, ${P.roseBg} 100%)` }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}><div><h1 style={{ margin: 0, fontFamily: '"Playfair Display", serif', color: P.plum }}>Khu vực học tập</h1>{auth && <p style={{ margin: "4px 0 0" }}>Quyền: <b>{auth.code}</b> · Khóa: <b>{auth.course.label}</b></p>}</div>{auth && <a href={NOTION_STUDENT_URL} target="_blank" rel="noreferrer" style={btnMain}>Mở Notion bài tập</a>}</div>{auth ? <div style={{ display: "grid", gap: 12 }}>{renderNotionEmbed(NOTION_STUDENT_URL, "Notion bài tập học viên")}<div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><a href={`https://drive.google.com/drive/folders/${PRIVATE_DRIVE_ID}`} target="_blank" rel="noreferrer" style={btnSub}>Mở Drive học viên</a></div></div> : <button type="button" onClick={() => go("login")} style={btnMain}>Đăng nhập học viên</button>}</section>{renderFlashcardSection({ requireStudentAuth: true })}</div>}
         </main>
       )}
     </div>
