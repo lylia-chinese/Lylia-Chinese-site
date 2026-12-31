@@ -442,7 +442,15 @@ export default function App() {
   ]);
 
   // Tuition
-  const [tuitionRecords, setTuitionRecords] = useState([]);
+const [tuitionRecords, setTuitionRecords] = useState(() => {
+    try {
+      const raw = localStorage.getItem("lylia_tuition_records_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [tuitionSubjectFilter, setTuitionSubjectFilter] = useState("ALL");
   const [tuitionStatusFilter, setTuitionStatusFilter] = useState("ALL");
   const [tuitionSearch, setTuitionSearch] = useState("");
@@ -1081,6 +1089,14 @@ function handleBulkGridSubmit(e) {
     } catch {}
   }
 
+const TUITION_STORAGE_KEY = "lylia_tuition_records_v1";
+
+  function saveTuitionLocal(records) {
+    try {
+      localStorage.setItem(TUITION_STORAGE_KEY, JSON.stringify(records));
+    } catch {}
+  }
+
   async function handleAddTuitionRecord(e) {
     e.preventDefault();
     if (!isVerifiedAdmin) return setShowAdminLogin(true);
@@ -1110,7 +1126,9 @@ function handleBulkGridSubmit(e) {
       note: newStudentNote.trim(),
       updatedAt: new Date().toLocaleDateString("vi-VN"),
     };
-    setTuitionRecords((prev) => [record, ...prev]);
+    const nextRecords = [record, ...tuitionRecords];
+    setTuitionRecords(nextRecords);
+    saveTuitionLocal(nextRecords);
     await persistTuitionRecord(record);
     setNewStudentName("");
     setNewStudentPhone("");
@@ -1121,52 +1139,56 @@ function handleBulkGridSubmit(e) {
   async function handleRecordInstallment(id, actionType) {
     if (!isVerifiedAdmin) return;
     let updatedItem = null;
-    setTuitionRecords((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        const { expected } = getRecordAmounts(r);
-        if (actionType === "full_100") {
-          updatedItem = { ...r, paidAmount: expected, cycleLabel: "Đã thanh toán đủ" };
-          return updatedItem;
-        }
-        if (actionType === "reset_month") {
-          updatedItem = {
-            ...r,
-            sessionsDone: 0,
-            sessionsTotal: Number(r.sessionsPerWeek || 2) * 4,
-            paidAmount: 0,
-            cycleLabel: "Tháng mới (Chưa thanh toán)",
-          };
-          return updatedItem;
-        }
-        return r;
-      })
-    );
-    if (updatedItem) await persistTuitionRecord(updatedItem);
+    const nextRecords = tuitionRecords.map((r) => {
+      if (r.id !== id) return r;
+      const { expected } = getRecordAmounts(r);
+      if (actionType === "full_100") {
+        updatedItem = { ...r, paidAmount: expected, cycleLabel: "Đã thanh toán đủ" };
+        return updatedItem;
+      }
+      if (actionType === "reset_month") {
+        updatedItem = {
+          ...r,
+          sessionsDone: 0,
+          sessionsTotal: Number(r.sessionsPerWeek || 2) * 4,
+          paidAmount: 0,
+          cycleLabel: "Tháng mới (Chưa thanh toán)",
+        };
+        return updatedItem;
+      }
+      return r;
+    });
+    if (!updatedItem) return;
+    setTuitionRecords(nextRecords);
+    saveTuitionLocal(nextRecords);
+    await persistTuitionRecord(updatedItem);
   }
 
   async function handleBumpSession(id) {
     if (!isVerifiedAdmin) return;
     let updatedItem = null;
-    setTuitionRecords((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        updatedItem = {
-          ...r,
-          sessionsDone:
-            r.planType === "monthly"
-              ? Number(r.sessionsDone || 0) + 1
-              : Math.min(Number(r.sessionsTotal || 99), Number(r.sessionsDone || 0) + 1),
-        };
-        return updatedItem;
-      })
-    );
-    if (updatedItem) await persistTuitionRecord(updatedItem);
+    const nextRecords = tuitionRecords.map((r) => {
+      if (r.id !== id) return r;
+      updatedItem = {
+        ...r,
+        sessionsDone:
+          r.planType === "monthly"
+            ? Number(r.sessionsDone || 0) + 1
+            : Math.min(Number(r.sessionsTotal || 99), Number(r.sessionsDone || 0) + 1),
+      };
+      return updatedItem;
+    });
+    if (!updatedItem) return;
+    setTuitionRecords(nextRecords);
+    saveTuitionLocal(nextRecords);
+    await persistTuitionRecord(updatedItem);
   }
 
   async function handleDeleteTuitionRecord(id) {
     if (!isVerifiedAdmin) return;
-    setTuitionRecords((prev) => prev.filter((r) => r.id !== id));
+    const nextRecords = tuitionRecords.filter((r) => r.id !== id);
+    setTuitionRecords(nextRecords);
+    saveTuitionLocal(nextRecords);
     try {
       await fetch(`${ADMIN_API_URL}/admin/tuition/${encodeURIComponent(id)}`, {
         method: "DELETE",
