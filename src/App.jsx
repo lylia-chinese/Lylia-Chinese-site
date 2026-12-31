@@ -1500,24 +1500,35 @@ const TUITION_STORAGE_KEY = "lylia_tuition_records_v1";
       orderCode,
       note: note.trim(),
     };
-    try {
+   try {
       const targetUrl = APPS_SCRIPT_URL || `${ADMIN_API_URL}/registrations`;
-      const res = await fetch(targetUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || data?.ok === false) {
-        setMsg(
-          data?.error ||
-            "Chưa ghi nhận được đăng ký trên máy chủ. Vui lòng kiểm tra lại hoặc nhắn Zalo."
-        );
-        return;
+      const isAppsScript = /script\.google\.com\/macros/i.test(targetUrl);
+
+      if (isAppsScript) {
+        await fetch(targetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        const res = await fetch(targetUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || data?.ok === false) {
+          setMsg(
+            data?.error ||
+              "Chưa ghi nhận được đăng ký trên máy chủ. Vui lòng kiểm tra lại hoặc nhắn Zalo."
+          );
+          return;
+        }
       }
-      const confirmedCode = data?.orderCode || orderCode;
+
       setMsgOk(true);
-      setMsg(`Đăng ký đã được ghi nhận (mã ${confirmedCode}). Lylia sẽ liên hệ xác nhận lịch học.`);
+      setMsg(`Đăng ký đã được ghi nhận (mã ${orderCode}). Lylia sẽ liên hệ xác nhận lịch học.`);
       setName("");
       setPhone("");
       setEmail("");
